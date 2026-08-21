@@ -4,9 +4,10 @@
 // ─────────────────────────────────────────────────────────────
 
 import { zstGet, ZstResult } from "./client";
+import { getFdStandings, getFdTeamSearch, getFdMatchDetail } from "@/lib/fd/football";
 import { ZstCompetitor, ZstEnvelope, ZstEvent, ZstLeague, ZstTeam, ZstArticle, ZstLeagueGroup } from "./types";
 import { normalizeArticle, normalizeCompetition, normalizeMatch, normalizeTeam } from "@/lib/normalize";
-import { Competition, Match, NewsArticle, Standing, Team } from "@/lib/types";
+import { Competition, Match, MatchEvent, NewsArticle, Standing, Team } from "@/lib/types";
 import { seedAllScores, seedLeagues, seedNews, seedTeams } from "@/lib/data/seed";
 
 export interface Loaded<T> {
@@ -124,13 +125,18 @@ export async function getNews(league = "epl"): Promise<Loaded<NewsArticle[]>> {
 }
 
 /** Standings for one league.
- *  Primary: /football/standings (populates once a season produces results).
- *  Fallback: derive a pseudo-table from the rich raw ESPN match object
- *  (/sports/football/{league}/matches) so the tab is never dead — it renders
- *  teams with their current form/records even pre-season.
+ *  Source order:
+ *   1. football-data.org (real league table — most reliable)
+ *   2. ZST /football/standings (populates once a season produces results)
+ *   3. derived pseudo-table from the rich raw ESPN match object
+ *      (form + records) so the tab is never dead even pre-season.
  */
 export async function getStandings(league = "epl"): Promise<Loaded<Standing[]>> {
-  // 1) Primary: /football/standings (returns real table once season data exists)
+  // 1) football-data.org — real table (primary, most reliable)
+  const fd = await getFdStandings(league);
+  if (fd.data.length) return fd;
+
+  // 2) ZST /football/standings
   const r = await zstGet<{ league: string; standings?: Array<any> }>("/api/v1/football/standings", {
     params: { league },
     ttl: 5 * 60_000,
@@ -166,6 +172,27 @@ export async function getStandings(league = "epl"): Promise<Loaded<Standing[]>> 
   }
 
   return { data: [], stale: true };
+}
+
+/** Match events/timeline — tries football-data.org match goals when available. */
+export async function getMatchEvents(id: string): Promise<Loaded<MatchEvent[]>> {
+  const fdId = Number(id);
+  if (Number.isFinite(fdId) && fdId > 0) {
+    const fd = await getFdMatchDetail(fdId);
+    if (fd.data?.events?.length) return { data: fd.data.events, stale: fd.stale, cachedAt: fd.cachedAt };
+  }
+  return { data: [], stale: false };
+}
+
+/** Global team search: ZST teams first, then football-data.org as fallback. */
+export async function searchTeams(q: string): Promise<Loaded<Team[]>> {
+  const zst = await getTeams("epl");
+  const ql = q.toLowerCase();
+  const local = zst.data.filter(
+    (t) => t.name.toLowerCase().includes(ql) || t.abbreviation.toLowerCase().includes(ql) || t.shortName.toLowerCase().includes(ql),
+  );
+  if (local.length) return { data: local, stale: zst.stale, cachedAt: zst.cachedAt };
+  return getFdTeamSearch(q);
 }
 
 /** Full rich detail for a match (raw ESPN object) — carries form, records,

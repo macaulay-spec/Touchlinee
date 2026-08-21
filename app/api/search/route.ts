@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAllScores, getLeagues, getNews, getTeams } from "@/lib/zst/football";
+import { getAllScores, getLeagues, getNews, searchTeams } from "@/lib/zst/football";
 
 export const dynamic = "force-dynamic";
 
@@ -9,10 +9,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ status: true, data: { query: q, teams: [], matches: [], competitions: [], news: [] } });
   }
   try {
-    const [teamsR, leaguesR, allR, newsR] = await Promise.all([getTeams("epl"), getLeagues(), getAllScores(), getNews()]);
-    const teams = teamsR.data.filter(
-      (t) => t.name.toLowerCase().includes(q) || t.abbreviation.toLowerCase().includes(q) || t.shortName.toLowerCase().includes(q),
-    );
+    const [leaguesR, allR, newsR] = await Promise.all([getLeagues(), getAllScores(), getNews()]);
+    const teamsR = await searchTeams(q);
+    const teams = teamsR.data;
     const competitions = leaguesR.data.filter(
       (c) => c.name.toLowerCase().includes(q) || c.key.includes(q),
     );

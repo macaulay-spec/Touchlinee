@@ -89,6 +89,19 @@ export interface Standing {
   points: number;
 }
 
+export interface MatchEvent {
+  id: string;
+  minute: number;
+  type: "goal" | "card" | "subst" | "var";
+  team: string | null;
+  player: string | null;
+  isOwnGoal?: boolean;
+  isPenalty?: boolean;
+  cardType?: "yellow" | "red";
+  substIn?: string | null;
+  substOut?: string | null;
+}
+
 export interface ApiEnvelope<T> {
   status: boolean;
   statusCode: number;

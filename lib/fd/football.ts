@@ -1,0 +1,105 @@
+// ─────────────────────────────────────────────────────────────
+// football-data.org provider — fills gaps ZST does not expose
+// (standings tables, team search, and some match depth/scorers).
+// Fully decoupled from the UI (spec §15–16). Uses the shared
+// normalized types where possible.
+// ─────────────────────────────────────────────────────────────
+
+import { fdGet, FdResult, FD_LEAGUE_CODES } from "./client";
+import { Standing, Team, MatchEvent } from "@/lib/types";
+
+export interface FdStandingRow {
+  position: number;
+  team: { id: number; name: string; shortName: string; crest: string | null; tla: string };
+  playedGames: number;
+  won: number;
+  draw: number;
+  lost: number;
+  points: number;
+  goalDifference: number;
+  form: string | null;
+}
+
+export interface FdScorer {
+  minute: number;
+  extraTime?: number | null;
+  injuryTime?: number | null;
+  type: string;
+  team: { id: number; name: string } | null;
+  scorer: { id: number; name: string } | null;
+}
+
+/** Get a real league table for a ZST league key. */
+export async function getFdStandings(leagueKey: string): Promise<Loaded<Standing[]>> {
+  const code = FD_LEAGUE_CODES[leagueKey];
+  if (!code) return { data: [], stale: false };
+  const r = await fdGet<{ standings?: Array<{ type: string; table?: FdStandingRow[] }> }>(
+    `/competitions/${code}/standings`,
+    { ttl: 10 * 60_000 },
+  );
+  const table = r.data?.standings?.find((s) => s.type === "TOTAL")?.table ?? r.data?.standings?.[0]?.table;
+  if (!table?.length) return { data: [], stale: r.ok === false };
+  const standings: Standing[] = table.map((row) => ({
+    position: row.position,
+    team: {
+      id: String(row.team.id),
+      externalId: String(row.team.id),
+      name: row.team.shortName || row.team.name,
+      shortName: row.team.shortName || row.team.name,
+      abbreviation: row.team.tla || "",
+      logo: row.team.crest,
+      color: null,
+      location: null,
+      record: null,
+      form: row.form ?? null,
+    },
+    played: row.playedGames,
+    points: row.points,
+  }));
+  return { data: standings, stale: r.stale, cachedAt: r.cachedAt };
+}
+
+/** Search teams on football-data.org (used as a search fallback). */
+export async function getFdTeamSearch(query: string): Promise<Loaded<Team[]>> {
+  if (!query.trim()) return { data: [], stale: false };
+  const r = await fdGet<{ teams?: Array<{ id: number; name: string; shortName?: string; tla?: string; crest?: string | null; area?: { name?: string } }> }>(
+    `/teams`,
+    { params: { search: query }, ttl: 60 * 60_000 },
+  );
+  const teams = (r.data?.teams ?? []).map((t) => ({
+    id: String(t.id),
+    externalId: String(t.id),
+    name: t.shortName || t.name,
+    shortName: t.shortName || t.name,
+    abbreviation: t.tla || "",
+    logo: t.crest ?? null,
+    color: null,
+    location: t.area?.name ?? null,
+    record: null,
+    form: null,
+  }));
+  return { data: teams, stale: r.stale, cachedAt: r.cachedAt };
+}
+
+/** Get match detail (scorers/goals → timeline) for a given football-data.org match id. */
+export async function getFdMatchDetail(matchId: number): Promise<Loaded<{ events: MatchEvent[] } | null>> {
+  const r = await fdGet<{ match?: { goals?: FdScorer[] } }>(`/matches/${matchId}`, { ttl: 60_000 });
+  const goals = r.data?.match?.goals;
+  if (!goals?.length) return { data: null, stale: r.ok === false };
+  const events: MatchEvent[] = goals.map((g, i) => ({
+    id: `${matchId}-${i}`,
+    minute: g.minute,
+    type: "goal",
+    team: g.team?.name ?? null,
+    player: g.scorer?.name ?? null,
+    isOwnGoal: g.type === "OWN_GOAL",
+    isPenalty: g.type === "PENALTY",
+  }));
+  return { data: { events }, stale: r.stale, cachedAt: r.cachedAt };
+}
+
+export interface Loaded<T> {
+  data: T;
+  stale: boolean;
+  cachedAt?: number;
+}
