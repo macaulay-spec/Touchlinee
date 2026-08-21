@@ -1,0 +1,1357 @@
+TOUCHLINE
+
+Premium Football Intelligence, Live Scores & Sports Experience
+
+Build a production-quality football and live-sports application called Touchline.
+
+Touchline is a premium football-first sports platform focused on making live football feel cinematic, immediate, intelligent, and beautifully designed.
+
+The product should feel like a combination of:
+
+- Apple Sports
+- Apple TV
+- modern football broadcast graphics
+- premium editorial sports journalism
+- high-end mobile sports applications
+
+Do NOT make it look like a generic sports dashboard, ESPN clone, betting app, or template marketplace website.
+
+The interface must feel Apple-level polished.
+
+---
+
+1. CORE PRODUCT PHILOSOPHY
+
+Touchline should communicate three things immediately:
+
+LIVE. BEAUTIFUL. INFORMATIVE.
+
+Every interaction should feel intentional.
+
+Prioritize:
+
+- visual hierarchy
+- typography
+- whitespace
+- motion
+- information density without clutter
+- extremely smooth transitions
+- high-quality imagery
+- responsive layouts
+- accessibility
+- fast perceived performance
+
+Avoid:
+
+- excessive cards
+- random gradients
+- excessive rounded rectangles
+- cheap glassmorphism
+- unnecessary borders
+- noisy dashboards
+- huge hero sections that waste space
+- excessive icons
+- generic SaaS styling
+- betting-style interfaces
+
+Touchline should look like a product created by a world-class product design team.
+
+---
+
+2. BRAND
+
+Name
+
+Touchline
+
+Brand personality
+
+- intelligent
+- premium
+- energetic
+- calm
+- modern
+- football-native
+- editorial
+- cinematic
+
+Visual identity
+
+Use a restrained premium palette.
+
+Primary:
+
+- near-black
+- white
+- graphite
+- soft gray
+
+Accent:
+
+- one distinctive Touchline accent color
+- use the accent sparingly
+
+Live state:
+
+- subtle red indicator
+- never use giant flashing red UI
+
+Success:
+
+- restrained green
+
+The interface should primarily feel monochromatic with carefully controlled accent colors.
+
+---
+
+3. TYPOGRAPHY
+
+Use a premium modern sans-serif.
+
+Preferred:
+
+- SF Pro Display if legally available
+- Inter
+- Geist
+- system-ui fallback
+
+Use typography aggressively for hierarchy.
+
+Large scores should feel almost editorial.
+
+Example:
+
+72:14
+
+should look dramatically more important than:
+
+MATCH TIME
+
+Use:
+
+- tight tracking on large headings
+- comfortable body text
+- strong numeric typography
+- tabular numerals for scores and clocks
+
+---
+
+4. GLOBAL DESIGN LANGUAGE
+
+Use:
+
+- subtle shadows
+- extremely subtle borders
+- large negative space
+- smooth corners
+- restrained blur
+- carefully controlled depth
+- soft transitions
+
+Cards should not look like floating Bootstrap components.
+
+Some sections should intentionally blend directly into the page.
+
+Use full-width editorial layouts where appropriate.
+
+---
+
+5. RESPONSIVE DESIGN
+
+Design mobile-first.
+
+Breakpoints:
+
+- mobile
+- tablet
+- desktop
+- large desktop
+
+The mobile experience is extremely important.
+
+Touchline should feel like a native iOS/Android sports application even when running as a PWA.
+
+Desktop should become a richer editorial experience rather than simply stretching the mobile layout.
+
+---
+
+6. APP SHELL
+
+Desktop:
+
+Top navigation:
+
+TOUCHLINE
+
+Home
+Live
+Matches
+Competitions
+Teams
+News
+
+Right side:
+
+Search
+Notifications
+Profile
+
+Mobile:
+
+Use a floating bottom navigation:
+
+Home
+Live
+Matches
+News
+More
+
+The navigation should have subtle active-state animation.
+
+The Live tab should display a tiny live indicator when matches are currently active.
+
+---
+
+7. HOME SCREEN
+
+The home screen should feel like opening a premium sports magazine.
+
+Top section:
+
+Good evening
+
+Here's what's happening
+
+Then immediately show live football.
+
+LIVE NOW
+
+Large horizontal live-match carousel.
+
+Each match should show:
+
+League
+
+LIVE
+
+Home team logo
+Home team
+Score
+
+Away team logo
+Away team
+Score
+
+Match clock
+
+Example:
+
+PREMIER LEAGUE
+
+● LIVE
+
+Arsenal              Chelsea
+   2                    1
+
+          72:14
+
+The card should feel cinematic.
+
+Do not use excessive information.
+
+Clicking the match opens the Match Center.
+
+---
+
+8. FEATURED MATCH
+
+Create a large editorial feature.
+
+Example:
+
+TONIGHT
+
+Arsenal vs Chelsea
+
+Premier League
+20:00
+
+MATCH CENTER →
+
+Use high-quality team imagery where available.
+
+The background may use:
+
+- stadium photography
+- atmospheric gradients
+- subtle grain
+- blurred imagery
+
+But keep text extremely readable.
+
+---
+
+9. TODAY'S MATCHES
+
+Create a horizontally scrollable competition-based fixture experience.
+
+Example:
+
+TODAY
+
+Premier League
+────────────────────
+
+19:30
+Arsenal
+Chelsea
+
+21:00
+Liverpool
+Brighton
+
+Use compact match rows.
+
+The UI should feel extremely clean.
+
+---
+
+10. LIVE PAGE
+
+This is one of the most important pages.
+
+Header:
+
+LIVE
+
+23 matches happening now
+
+Filters:
+
+All
+Football
+Basketball
+Tennis
+Cricket
+
+Football should be selected by default.
+
+Group matches by competition.
+
+Example:
+
+● LIVE
+PREMIER LEAGUE
+
+Arsenal       2
+Chelsea       1
+72'
+
+────────────────────
+
+● LIVE
+LA LIGA
+
+Barcelona     1
+Valencia      0
+58'
+
+Live matches should update without requiring a page refresh.
+
+Use subtle animation when:
+
+- score changes
+- match status changes
+- goal occurs
+
+Do NOT make the whole interface jump.
+
+---
+
+11. MATCH CENTER
+
+This should be Touchline's signature screen.
+
+Desktop layout:
+
+Competition
+Premier League
+
+LIVE
+
+Arsenal
+
+2
+
+Chelsea
+
+1
+
+72:14
+
+Large team logos.
+
+Use a dramatic but minimal score presentation.
+
+Tabs:
+
+Overview
+Timeline
+Stats
+Lineups
+News
+
+---
+
+12. MATCH TIMELINE
+
+Display events chronologically.
+
+Example:
+
+72'
+🔄 Substitution
+
+63'
+⚽ Arsenal
+
+41'
+🟨 Chelsea
+
+18'
+⚽ Arsenal
+
+Goals should have subtle celebratory animation.
+
+Cards should remain elegant.
+
+Do not create childish animations.
+
+---
+
+13. MATCH STATISTICS
+
+Create beautiful statistical visualizations.
+
+Examples:
+
+Possession
+
+Arsenal       54%
+Chelsea       46%
+
+Shots
+
+9             7
+
+Shots on target
+
+5             3
+
+Corners
+
+4             2
+
+Use horizontal comparison bars.
+
+Keep the visual language consistent.
+
+---
+
+14. LINEUPS
+
+Display team formations visually.
+
+Example:
+
+                 ST
+
+        LW                 RW
+
+             CAM
+
+        CM         CM
+
+LB        CB       CB        RB
+
+                 GK
+
+Players should be represented by compact circular portraits when available.
+
+Clicking a player opens player details.
+
+---
+
+15. WATCH / STREAMING EXPERIENCE
+
+The application must support a streaming architecture but must NOT fabricate streams.
+
+If an authorized stream exists:
+
+Show:
+
+WATCH LIVE
+
+Open a premium video player.
+
+Support:
+
+- HLS
+- DASH
+- adaptive bitrate
+- fullscreen
+- picture-in-picture
+- playback controls
+- mute/unmute
+- quality selection
+- subtitles where available
+
+If no authorized stream exists:
+
+Show:
+
+LIVE MATCH
+
+Streaming isn't available for this match.
+
+Follow the live timeline instead.
+
+Never generate fake stream URLs.
+
+Never pretend a scoreboard endpoint is a video stream.
+
+---
+
+16. STREAM ARCHITECTURE
+
+Create a provider-agnostic playback layer.
+
+Example:
+
+interface StreamProvider {
+  getStream(matchId: string): Promise<StreamResult | null>
+}
+
+Possible providers can later be plugged into:
+
+ZST
+Provider B
+Provider C
+Official broadcaster
+
+ZST should primarily provide sports metadata unless an actual authorized stream URL is returned.
+
+Keep streaming completely decoupled from the football-data layer.
+
+---
+
+17. ZST LABS INTEGRATION
+
+Integrate ZST LABS server-side.
+
+Base URL:
+
+https://api.zstlab.cyou
+
+API credentials must NEVER appear in:
+
+- frontend source
+- client-side JavaScript
+- browser network calls
+- public environment variables
+
+Use:
+
+ZST_API_KEY:zst_sxWpWzOBNhkz3ev6wlnZIkShU3PC0NxJ6AVjOIzp
+
+server-side only.
+
+Create a dedicated ZST client.
+
+Example:
+
+/lib/zst/
+    client
+    football
+    sports
+    teams
+    news
+
+---
+
+18. ZST FOOTBALL ENDPOINTS
+
+Implement the verified working endpoints:
+
+/football/live
+/football/all-scores
+/football/scoreboard?league=
+/football/fixtures
+/football/teams
+/football/news
+/sports/live?category=
+
+Do NOT depend on:
+
+/football/standings
+
+until the upstream data is reliable.
+
+Do NOT build core functionality around undocumented endpoints returning:
+
+404
+502
+
+---
+
+19. SERVER DATA FLOW
+
+Use:
+
+ZST
+ ↓
+Touchline Server
+ ↓
+Normalize
+ ↓
+Cache
+ ↓
+Database
+ ↓
+Frontend
+
+Never make every user request hit ZST directly.
+
+Use Redis caching.
+
+Example:
+
+Live data:
+
+5–15 second cache depending on endpoint.
+
+Fixtures:
+
+several-minute cache.
+
+News:
+
+several-minute cache.
+
+Teams:
+
+longer cache.
+
+---
+
+20. DATA NORMALIZATION
+
+Create an internal normalized model.
+
+Example:
+
+interface Match {
+  id: string
+  externalId: string
+  competition: Competition
+  homeTeam: Team
+  awayTeam: Team
+  kickoff: string
+  status: MatchStatus
+  minute?: number
+  score: {
+    home: number
+    away: number
+  }
+  events: MatchEvent[]
+  stream?: Stream
+}
+
+Never expose raw ZST responses directly to the frontend.
+
+---
+
+21. COMPETITIONS
+
+Create competition pages.
+
+Example:
+
+Premier League
+
+Matches
+Table
+Teams
+News
+
+Use the competition's visual identity subtly.
+
+Do not overwhelm the interface with league branding.
+
+---
+
+22. TEAM PAGES
+
+Team page:
+
+Large team logo
+
+Arsenal
+
+England
+
+Tabs:
+
+Overview
+Matches
+Squad
+News
+
+Show:
+
+- upcoming fixtures
+- recent results
+- squad
+- latest news
+
+---
+
+23. SEARCH
+
+Global search should support:
+
+- teams
+- players
+- competitions
+- matches
+- news
+
+Use command-palette style search.
+
+Keyboard:
+
+⌘ K
+
+or
+
+Ctrl K
+
+Mobile:
+
+Large search interface with animated transition.
+
+---
+
+24. NEWS
+
+Create an editorial news experience.
+
+Sections:
+
+Latest
+Football
+Premier League
+Champions League
+Transfer
+
+Large hero story.
+
+Smaller supporting stories.
+
+Avoid grid overload.
+
+News should look like a premium publication.
+
+---
+
+25. NOTIFICATIONS
+
+Allow users to follow:
+
+- teams
+- competitions
+- matches
+
+Notifications:
+
+⚽ GOAL
+
+Arsenal have scored.
+
+Arsenal 2–1 Chelsea
+
+Also:
+
+- kickoff
+- half time
+- full time
+- red card
+- match ending
+- major match event
+
+Provide notification preferences.
+
+---
+
+26. PERSONALIZATION
+
+Create:
+
+My Teams
+My Matches
+Following
+
+Home screen should adapt based on followed teams.
+
+Example:
+
+YOUR TEAMS
+
+Arsenal
+Barcelona
+Real Madrid
+
+---
+
+27. DARK MODE
+
+Dark mode should be the primary premium experience.
+
+Use:
+
+- near-black background
+- graphite surfaces
+- white typography
+- subtle gray borders
+
+Avoid pure black everywhere.
+
+Create a beautiful light mode too.
+
+---
+
+28. MOTION DESIGN
+
+Use Framer Motion or equivalent.
+
+Animations should be:
+
+- fast
+- smooth
+- subtle
+
+Use spring animations for:
+
+- navigation
+- cards
+- page transitions
+- modal opening
+- tab switching
+
+Use number transitions for:
+
+- scores
+- match clocks
+
+Goal event:
+
+brief visual emphasis.
+
+Never over-animate the interface.
+
+---
+
+29. MICROINTERACTIONS
+
+Examples:
+
+Favorite team:
+
+♡ → ♥
+
+Live:
+
+small animated dot.
+
+Score change:
+
+number transitions smoothly.
+
+Pull-to-refresh on mobile.
+
+Haptic feedback where supported.
+
+Button press:
+
+subtle scale.
+
+---
+
+30. LOADING EXPERIENCE
+
+Never show ugly generic spinners everywhere.
+
+Use skeleton screens.
+
+Example:
+
+██████████████
+██████
+
+██████████████
+██████
+
+Match score transitions should preserve layout.
+
+---
+
+31. ERROR STATES
+
+Beautifully designed errors.
+
+Example:
+
+Something went offside.
+
+We couldn't load this match.
+
+Try again
+
+Use football terminology sparingly.
+
+Do not turn every error into a joke.
+
+---
+
+32. EMPTY STATES
+
+Example:
+
+No live matches
+
+The pitch is quiet for now.
+
+Check today's fixtures
+
+---
+
+33. PERFORMANCE
+
+Prioritize:
+
+- fast initial load
+- image optimization
+- lazy loading
+- server-side rendering where appropriate
+- route-level code splitting
+- caching
+- minimal JavaScript
+- optimistic UI where appropriate
+
+The app must feel fast on mid-range Android devices and slower Nigerian mobile networks.
+
+Do not assume everyone has an iPhone 16 Pro and fiber internet.
+
+---
+
+34. PWA
+
+Make Touchline installable.
+
+Manifest:
+
+name: Touchline
+short_name: Touchline
+display: standalone
+
+Support:
+
+- install prompt
+- splash screen
+- offline shell
+- cached navigation
+- app icons
+- theme colors
+
+---
+
+35. DATABASE
+
+Use PostgreSQL.
+
+Core tables:
+
+users
+teams
+players
+competitions
+matches
+match_events
+standings
+news
+streams
+favorites
+notifications
+
+Create proper indexes.
+
+Use external IDs to prevent duplicate records.
+
+---
+
+36. SECURITY
+
+Critical requirements:
+
+Never expose:
+
+ZST_API_KEY
+
+to the browser.
+
+Use:
+
+process.env.ZST_API_KEY
+
+only on the server.
+
+Validate all external responses.
+
+Rate-limit public endpoints.
+
+Sanitize external text.
+
+Do not trust upstream data blindly.
+
+---
+
+37. API ROUTES
+
+Create internal routes such as:
+
+/api/live
+/api/matches
+/api/matches/[id]
+/api/fixtures
+/api/competitions
+/api/teams
+/api/teams/[id]
+/api/news
+/api/search
+/api/streams/[matchId]
+
+Frontend talks to Touchline.
+
+Touchline talks to ZST.
+
+---
+
+38. REAL-TIME UPDATES
+
+Use polling initially.
+
+For live matches:
+
+5–15 seconds
+
+Normalize changes.
+
+Later support:
+
+WebSockets
+Server-Sent Events
+
+without changing the frontend architecture.
+
+---
+
+39. ADMIN PANEL
+
+Create a hidden/admin area.
+
+Admin capabilities:
+
+- view API health
+- view ZST status
+- inspect live matches
+- inspect failed requests
+- manage stream providers
+- enable/disable streams
+- inspect cache
+- manage featured matches
+- manage editorial content
+- view system metrics
+
+Create an API health dashboard:
+
+ZST API          ● HEALTHY
+
+Live Matches     ● HEALTHY
+Fixtures         ● HEALTHY
+Teams            ● HEALTHY
+News             ● HEALTHY
+
+Streaming        ● PROVIDER DEPENDENT
+
+---
+
+40. API FAILURE HANDLING
+
+If ZST fails:
+
+Do not crash the entire application.
+
+Use:
+
+cached data
++
+stale-while-revalidate
+
+Display:
+
+Updated 32 seconds ago
+
+when appropriate.
+
+---
+
+41. FOOTBALL-FIRST NAVIGATION
+
+Primary navigation should emphasize:
+
+Home
+Live
+Matches
+Teams
+News
+
+Do not make sports categories dominate the UI.
+
+Football is the flagship.
+
+Other sports can exist underneath:
+
+Sports
+ ├── Football
+ ├── Basketball
+ ├── Tennis
+ ├── Cricket
+ └── More
+
+---
+
+42. MULTI-SPORT SUPPORT
+
+Use a generic sports architecture.
+
+Example:
+
+Sport
+Competition
+Event
+Team
+Player
+Match
+
+This allows:
+
+football
+basketball
+tennis
+cricket
+
+to share infrastructure.
+
+Football gets the richest experience.
+
+---
+
+43. DESKTOP EXPERIENCE
+
+Desktop should have more information density.
+
+Use a three-column layout where appropriate:
+
+┌──────────────┬───────────────────────┬──────────────┐
+│ Competitions │      Match Center     │   News       │
+│              │                       │              │
+│ Premier      │      Arsenal 2–1      │   Latest     │
+│ La Liga      │      Chelsea          │   Stories    │
+│ Champions    │                       │              │
+└──────────────┴───────────────────────┴──────────────┘
+
+But only use multi-column layouts where they improve usability.
+
+---
+
+44. MOBILE EXPERIENCE
+
+Mobile should feel native.
+
+Use:
+
+- bottom navigation
+- swipeable tabs
+- horizontal match carousels
+- bottom sheets
+- fullscreen player
+- gesture-friendly controls
+
+Do not shrink the desktop layout onto mobile.
+
+---
+
+45. ACCESSIBILITY
+
+Support:
+
+- keyboard navigation
+- screen readers
+- high contrast
+- reduced motion
+- semantic HTML
+- accessible buttons
+- proper focus states
+
+Never communicate information through color alone.
+
+---
+
+46. DESIGN DETAILS
+
+Use subtle:
+
+- grain
+- blur
+- depth
+- gradients
+- shadows
+
+Only when they improve the interface.
+
+The app should still look excellent without decorative effects.
+
+---
+
+47. ICONS
+
+Use Lucide or SF Symbols-style icons.
+
+Avoid mixing multiple icon libraries.
+
+Icons should be:
+
+- thin
+- consistent
+- minimal
+
+---
+
+48. IMAGE HANDLING
+
+Use team logos from the API when available.
+
+Normalize image URLs.
+
+Create fallbacks.
+
+Never display broken image icons.
+
+Use:
+
+object-fit: contain
+
+for logos.
+
+Use:
+
+object-fit: cover
+
+for editorial photography.
+
+---
+
+49. NO GENERIC AI DESIGN
+
+Do NOT generate:
+
+- purple gradients everywhere
+- giant rounded cards
+- excessive glassmorphism
+- random neon colors
+- fake 3D footballs
+- unnecessary glowing effects
+- generic dashboard layouts
+- oversized buttons
+- meaningless statistics
+
+The design should look deliberately art-directed.
+
+---
+
+50. CORE SCREEN LIST
+
+Build these screens:
+
+/
+ /live
+ /matches
+ /matches/[id]
+ /competitions
+ /competitions/[id]
+ /teams
+ /teams/[id]
+ /news
+ /news/[id]
+ /search
+ /favorites
+ /settings
+ /profile
+ /admin
+
+---
+
+51. PRODUCT QUALITY BAR
+
+Before considering the project complete:
+
+Every page must:
+
+- work on mobile
+- work on desktop
+- have loading states
+- have empty states
+- have error states
+- have responsive typography
+- have smooth transitions
+- have accessible interactions
+- use real API data
+- handle API failure
+- avoid exposing secrets
+
+No placeholder data should remain in production functionality.
+
+---
+
+52. FINAL DESIGN TEST
+
+The finished application should pass this test:
+
+If someone sees the Touchline interface for five seconds, they should immediately think:
+
+«"This is a serious premium sports product."»
+
+Not:
+
+«"This looks like something generated from a dashboard template."»
+
+The interface should feel:
+
+Apple-level polished.
+Football-native.
+Fast.
+Cinematic.
+Minimal.
+Intelligent.
+
+Build the entire application around this standard.
