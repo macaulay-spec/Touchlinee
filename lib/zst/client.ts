@@ -37,17 +37,44 @@ export interface ZstResult<T> {
   stale: boolean;
   cachedAt?: number;
   httpStatus?: number;
+  /** "ratelimited" | "network" | "error" */
+  errorKind?: "ratelimited" | "network" | "error";
   error?: string;
+}
+
+// 429-aware backoff: when ZST reports a rate limit, remember it so we
+// don't hammer the exhausted key on every poll. Clears on the reported
+// reset, or after a fallback window.
+let rateLimitedUntil = 0;
+let rateLimitResetAt = 0;
+export function zstRateLimited(): boolean {
+  return Date.now() < rateLimitedUntil;
+}
+export function zstRateLimitInfo() {
+  return { rateLimited: zstRateLimited(), resetAt: rateLimitResetAt || null };
 }
 
 export async function zstGet<T>(path: string, opts: ZstCallOptions = {}): Promise<ZstResult<T>> {
   const ttl = opts.ttl ?? 30_000;
   const cacheKey = `${path}?${JSON.stringify(opts.params || {})}`;
 
-  // 1) Fresh cache hit
+  // 1) Fresh cache hit (even while rate limited — serve cached)
   const fresh = cacheGet<ZstResult<T>>(cacheKey);
   if (fresh.hit && fresh.value) {
     return { ...fresh.value, stale: false };
+  }
+
+  // 1b) If we know the key is rate-limited, don't waste a request.
+  if (rateLimitedUntil > Date.now()) {
+    const stale = cacheGetStale<ZstResult<T>>(cacheKey);
+    if (stale.hit && stale.value) return { ...stale.value, stale: true };
+    return {
+      ok: false,
+      data: null,
+      stale: false,
+      errorKind: "ratelimited",
+      error: "ZST rate limit active",
+    };
   }
 
   // 2) Build request
@@ -66,9 +93,20 @@ export async function zstGet<T>(path: string, opts: ZstCallOptions = {}): Promis
     });
     const json = (await res.json()) as ZstEnvelope<T>;
 
+    // 429 handling: enter backoff until the reported reset (default 1h).
+    if (res.status === 429) {
+      const resetIn = parseResetWindow(json.message);
+      rateLimitResetAt = Date.now() + resetIn;
+      rateLimitedUntil = Math.min(Date.now() + 60_000, rateLimitResetAt); // fallback window
+      throw new Error(json.message || "Rate limit exceeded");
+    }
+
     if (!res.ok || json.status === false) {
       throw new Error(json.message || json.error || `HTTP ${res.status}`);
     }
+
+    // A successful call means we're not rate limited anymore.
+    if (rateLimitedUntil > Date.now()) rateLimitedUntil = 0;
 
     const result: ZstResult<T> = {
       ok: true,
@@ -85,13 +123,28 @@ export async function zstGet<T>(path: string, opts: ZstCallOptions = {}): Promis
     if (stale.hit && stale.value) {
       return { ...stale.value, stale: true };
     }
+    const isRl = rateLimitedUntil > Date.now();
     return {
       ok: false,
       data: null,
       stale: false,
+      errorKind: isRl ? "ratelimited" : "network",
       error: err instanceof Error ? err.message : String(err),
     };
   }
+}
+
+/** Parse "Daily limit of 500 requests reached. Resets at midnight UTC." → ms until reset. */
+function parseResetWindow(msg?: string): number {
+  if (!msg) return 60 * 60_000;
+  const m = /([\d:]+)\s*UTC/i.exec(msg);
+  if (!m) return 60 * 60_000;
+  const [h, min = 0] = m[1].split(":").map(Number);
+  const now = new Date();
+  const reset = new Date(now);
+  reset.setUTCHours(h, min, 0, 0);
+  if (reset.getTime() <= now.getTime()) reset.setUTCDate(reset.getUTCDate() + 1);
+  return reset.getTime() - now.getTime();
 }
 
 export { BASE };

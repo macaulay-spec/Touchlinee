@@ -4,7 +4,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { zstGet, ZstResult } from "./client";
-import { getFdStandings, getFdTeamSearch, getFdMatchDetail } from "@/lib/fd/football";
+import { getFdStandings, getFdTeamSearch, getFdMatchDetail, getFdLiveMatches } from "@/lib/fd/football";
 import { ZstCompetitor, ZstEnvelope, ZstEvent, ZstLeague, ZstTeam, ZstArticle, ZstLeagueGroup } from "./types";
 import { normalizeArticle, normalizeCompetition, normalizeMatch, normalizeTeam } from "@/lib/normalize";
 import { Competition, Match, MatchEvent, NewsArticle, Standing, Team } from "@/lib/types";
@@ -37,14 +37,27 @@ export async function getLeagues(): Promise<Loaded<Competition[]>> {
   return { data: seedLeagues.data!.leagues.map(normalizeCompetition), stale: true };
 }
 
-/** Live matches across all leagues */
+/** Live matches across all leagues.
+ *  Source order:
+ *   1. ZST /football/live (authoritative once not rate-limited / has live data)
+ *   2. football-data.org status=LIVE (fallback when ZST is 429 or empty)
+ */
 export async function getLiveMatches(): Promise<Loaded<Match[]>> {
   const r = await zstGet<{ count: number; liveMatches: ZstEvent[] }>("/api/v1/football/live", { ttl: 10_000 });
+
+  // ZST healthy with live data → use it
   if (r.ok && r.data && r.data.liveMatches) {
     return { ...toLoaded(r), data: r.data.liveMatches.map((e) => normalizeMatch(e, competitionFor("epl"))) };
   }
-  // Live is legitimately empty in off-window; fall back to nothing, not fake live.
-  return { data: [], stale: r.ok === false ? true : false, cachedAt: r.cachedAt };
+
+  // ZST rate-limited / failed / empty → try football-data.org live
+  const fd = await getFdLiveMatches();
+  if (fd.data.length) {
+    return { ...fd, data: fd.data };
+  }
+
+  // Nothing live anywhere → empty (honest), not fabricated.
+  return { data: [], stale: r.ok === false, cachedAt: r.cachedAt };
 }
 
 /** All scores across all leagues */
