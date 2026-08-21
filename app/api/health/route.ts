@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
 import { cacheStats } from "@/lib/cache";
 import { BASE } from "@/lib/zst/client";
-import { getFixtures, getLeagues, getLiveMatches, getNews, getTeams } from "@/lib/zst/football";
+import { getFixtures, getLeagues, getLiveMatches, getNews, getStandings, getTeams } from "@/lib/zst/football";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const t0 = Date.now();
-  const [live, fixtures, teams, news, leagues] = await Promise.allSettled([
+  const [live, fixtures, teams, news, leagues, standings] = await Promise.allSettled([
     getLiveMatches(),
     getFixtures("epl"),
     getTeams("epl"),
     getNews("epl"),
     getLeagues(),
+    getStandings("epl"),
   ]);
 
   const status = (r: PromiseSettledResult<{ stale: boolean }>) =>
@@ -31,6 +32,7 @@ export async function GET() {
       teams: { status: status(teams) },
       news: { status: status(news) },
       leagues: { status: status(leagues) },
+      standings: { status: status(standings) },
       streaming: { status: "PROVIDER_DEPENDENT" },
     },
   });

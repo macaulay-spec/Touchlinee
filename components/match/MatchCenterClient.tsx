@@ -189,15 +189,49 @@ function MatchOverview({ m }: { m: Match }) {
           <div className="flex justify-between"><dt className="text-soft">Venue</dt><dd className="text-cream font-medium">{m.venue?.name ?? "—"}</dd></div>
           <div className="flex justify-between"><dt className="text-soft">City</dt><dd className="text-cream font-medium">{m.venue?.city ?? "—"}</dd></div>
           <div className="flex justify-between"><dt className="text-soft">Status</dt><dd className="text-cream font-medium capitalize">{m.status.state}</dd></div>
-          {m.notes?.length > 0 && (
-            <div className="pt-2 border-t border-line">
-              {m.notes.map((n, i) => (
-                <p key={i} className="text-xs text-soft mt-2">{n}</p>
-              ))}
-            </div>
-          )}
         </dl>
       </div>
+
+      {(m.homeTeam.record || m.awayTeam.record || m.homeTeam.form || m.awayTeam.form) && (
+        <div className="bg-ink-2 hairline rounded-3xl p-6">
+          <h3 className="text-[13px] font-semibold uppercase tracking-[0.14em] text-soft mb-4">Form</h3>
+          <div className="grid grid-cols-2 gap-4">
+            <FormCard label={m.homeTeam.name} record={m.homeTeam.record} form={m.homeTeam.form} />
+            <FormCard label={m.awayTeam.name} record={m.awayTeam.record} form={m.awayTeam.form} />
+          </div>
+        </div>
+      )}
+
+      {m.notes?.length > 0 && (
+        <div className="bg-ink-2 hairline rounded-3xl p-6">
+          <h3 className="text-[13px] font-semibold uppercase tracking-[0.14em] text-soft mb-3">Notes</h3>
+          <ul className="space-y-2">
+            {m.notes.map((n, i) => (
+              <li key={i} className="text-sm text-soft-2">{n}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FormCard({ label, record, form }: { label: string; record?: string | null; form?: string | null }) {
+  return (
+    <div className="rounded-2xl bg-ink-3 hairline p-4">
+      <p className="text-sm font-medium text-cream truncate">{label}</p>
+      {record && <p className="mt-2 text-sm text-soft tabular">{record}</p>}
+      {form && (
+        <div className="mt-2 flex gap-1">
+          {form.split("").map((c, i) => (
+            <span key={i} className={`flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold ${
+              c === "W" ? "bg-ok/20 text-ok" : c === "D" ? "bg-soft/20 text-soft" : "bg-live/20 text-live"
+            }`}>
+              {c}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

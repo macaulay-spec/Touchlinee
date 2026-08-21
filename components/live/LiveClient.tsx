@@ -18,8 +18,14 @@ interface LiveData {
 export default function LiveClient() {
   const [filter, setFilter] = useState<Filter>("Football");
   const live = usePoll<LiveData>("/api/live", 10000);
+  // Multi-sport live feed per category (football default; others on demand)
+  const otherSport = filter === "Football" || filter === "All" ? null : filter;
+  const sportLive = usePoll<{ liveCount: number; events: Match[] }>(
+    otherSport ? `/api/sports-live?category=${encodeURIComponent(otherSport)}` : "/api/sports-live?category=Football",
+    15000,
+  );
 
-  const matches = live.data?.liveMatches ?? [];
+  const matches = filter === "Football" || filter === "All" ? live.data?.liveMatches ?? [] : sportLive.data?.events ?? [];
 
   const byLeague = new Map<string, Match[]>();
   for (const m of matches) {
@@ -28,7 +34,7 @@ export default function LiveClient() {
     byLeague.set(m.competition.name, arr);
   }
 
-  const filteredMatches = filter === "All" || filter === "Football" ? matches : [];
+  const filteredMatches = matches;
 
   return (
     <div className="animate-fade-in pt-8">

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMatchById } from "@/lib/zst/football";
+import { getMatchById, getMatchDetail } from "@/lib/zst/football";
 
 export const dynamic = "force-dynamic";
 
@@ -9,11 +9,14 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     if (!data) {
       return NextResponse.json({ status: false, error: "Match not found" }, { status: 404 });
     }
+    // Enrich with the richer raw ESPN object (form, records, colors) when available.
+    const detail = await getMatchDetail(params.id, data.competition.key);
+    const enriched = detail.data ?? data;
     return NextResponse.json({
       status: true,
-      data,
-      stale,
-      cachedAt: cachedAt ?? null,
+      data: enriched,
+      stale: stale || detail.stale,
+      cachedAt: cachedAt ?? detail.cachedAt ?? null,
       updatedAt: Date.now(),
     });
   } catch (e) {

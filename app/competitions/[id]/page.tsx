@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getLeagues, getScoreboard, getTeams } from "@/lib/zst/football";
+import { getLeagues, getScoreboard, getStandings, getTeams } from "@/lib/zst/football";
 import { CompetitionGlyph } from "@/components/CompetitionGlyph";
 import TeamLogo from "@/components/TeamLogo";
 import MatchRow from "@/components/MatchRow";
@@ -13,7 +13,11 @@ export default async function CompetitionPage({ params }: { params: { id: string
   const comp = leagues.data.find((c) => c.key === params.id);
   if (!comp) notFound();
 
-  const [score, teams] = await Promise.all([getScoreboard(comp.key), getTeams(comp.key)]);
+  const [score, teams, standings] = await Promise.all([
+    getScoreboard(comp.key),
+    getTeams(comp.key),
+    getStandings(comp.key),
+  ]);
 
   return (
     <div className="animate-fade-in pt-8">
@@ -26,6 +30,46 @@ export default async function CompetitionPage({ params }: { params: { id: string
           </div>
         </div>
       </header>
+
+      {/* Table */}
+      <section className="mb-8">
+        <h2 className="text-[13px] font-semibold uppercase tracking-[0.16em] text-soft mb-4">Table</h2>
+        {standings.data.length === 0 ? (
+          <EmptyState
+            title="Table opens once the season begins"
+            subtitle="Standings will appear here as soon as match results come in."
+          />
+        ) : (
+          <div className="rounded-3xl bg-ink-2 hairline overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-[11px] uppercase tracking-[0.12em] text-soft border-b border-line">
+                  <th className="px-4 py-3 w-10">#</th>
+                  <th className="px-2 py-3">Team</th>
+                  <th className="px-2 py-3 text-center w-10">P</th>
+                  <th className="px-2 py-3 text-center w-10">Pts</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line/50">
+                {standings.data.map((s) => (
+                  <tr key={s.team.id} className="hover:bg-ink-3/40">
+                    <td className="px-4 py-3 text-soft tabular">{s.position}</td>
+                    <td className="px-2 py-3">
+                      <Link href={`/teams/${s.team.id}`} className="flex items-center gap-3 min-w-0">
+                        <TeamLogo src={s.team.logo} name={s.team.name} size={24} />
+                        <span className="text-cream font-medium truncate">{s.team.name}</span>
+                        {s.team.form && <span className="ml-1 text-[11px] text-soft tabular">{s.team.form}</span>}
+                      </Link>
+                    </td>
+                    <td className="px-2 py-3 text-center text-soft tabular">{s.played}</td>
+                    <td className="px-2 py-3 text-center text-cream font-semibold tabular">{s.points}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       <section className="mb-8">
         <h2 className="text-[13px] font-semibold uppercase tracking-[0.16em] text-soft mb-4">Matches</h2>

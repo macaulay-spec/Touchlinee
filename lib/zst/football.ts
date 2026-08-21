@@ -4,9 +4,9 @@
 // ─────────────────────────────────────────────────────────────
 
 import { zstGet, ZstResult } from "./client";
-import { ZstEnvelope, ZstEvent, ZstLeague, ZstTeam, ZstArticle, ZstLeagueGroup } from "./types";
+import { ZstCompetitor, ZstEnvelope, ZstEvent, ZstLeague, ZstTeam, ZstArticle, ZstLeagueGroup } from "./types";
 import { normalizeArticle, normalizeCompetition, normalizeMatch, normalizeTeam } from "@/lib/normalize";
-import { Competition, Match, NewsArticle, Team } from "@/lib/types";
+import { Competition, Match, NewsArticle, Standing, Team } from "@/lib/types";
 import { seedAllScores, seedLeagues, seedNews, seedTeams } from "@/lib/data/seed";
 
 export interface Loaded<T> {
@@ -121,6 +121,99 @@ export async function getNews(league = "epl"): Promise<Loaded<NewsArticle[]>> {
   }
   const articles = (seedNews.data!.articles as ZstArticle[]).map((a, i) => normalizeArticle(a, `${league}-${i}`));
   return { data: articles, stale: true };
+}
+
+/** Standings for one league.
+ *  Primary: /football/standings (populates once a season produces results).
+ *  Fallback: derive a pseudo-table from the rich raw ESPN match object
+ *  (/sports/football/{league}/matches) so the tab is never dead — it renders
+ *  teams with their current form/records even pre-season.
+ */
+export async function getStandings(league = "epl"): Promise<Loaded<Standing[]>> {
+  // 1) Primary: /football/standings (returns real table once season data exists)
+  const r = await zstGet<{ league: string; standings?: Array<any> }>("/api/v1/football/standings", {
+    params: { league },
+    ttl: 5 * 60_000,
+  });
+  if (r.ok && r.data?.standings?.length) {
+    const rows = r.data.standings.map((s, i) => ({
+      position: s.rank ?? s.position ?? i + 1,
+      team: { id: String(s.teamId ?? s.id ?? s.team ?? i), externalId: String(s.teamId ?? s.id ?? i), name: s.team ?? s.name ?? "Unknown", shortName: s.team ?? s.name ?? "Unknown", abbreviation: s.abbr ?? s.abbreviation ?? "", logo: s.logo ?? null, color: null, location: null, record: null, form: null },
+      played: s.played ?? s.all?.played ?? s.games ?? 0,
+      points: s.points ?? s.pts ?? 0,
+    } as Standing));
+    return { ...toLoaded(r), data: rows };
+  }
+
+  // 2) Fallback: derive from the raw ESPN scoreboard (form + records per team)
+  const raw = await zstGet<{ events?: Array<{ competitors?: Array<any> }> }>(`/api/v1/sports/football/${league}/matches`, { ttl: 5 * 60_000 });
+  if (raw.ok && raw.data?.events?.length) {
+    const seen = new Map<string, Standing>();
+    for (const ev of raw.data.events) {
+      for (const c of ev.competitors ?? []) {
+        const t = c.team ?? {};
+        const rec = c.records?.find((x: any) => x.type === "total")?.summary;
+        const id = String(t.id ?? c.id ?? seen.size);
+        seen.set(id, {
+          position: seen.size + 1,
+          team: { id, externalId: id, name: t.displayName ?? t.name ?? "Unknown", shortName: t.shortDisplayName ?? t.name ?? "Unknown", abbreviation: t.abbreviation ?? "", logo: t.logo ?? null, color: t.color ?? null, location: t.location ?? null, record: rec ?? null, form: c.form ?? null },
+          played: 0,
+          points: 0,
+        });
+      }
+    }
+    return { data: Array.from(seen.values()), stale: raw.stale, cachedAt: raw.cachedAt };
+  }
+
+  return { data: [], stale: true };
+}
+
+/** Full rich detail for a match (raw ESPN object) — carries form, records,
+ *  alternate colors, team links and richer broadcasts when available. */
+export async function getMatchDetail(id: string, league = "epl"): Promise<Loaded<Match | null>> {
+  const raw = await zstGet<{ events?: Array<ZstEvent & { competitors?: Array<any> }> }>(`/api/v1/sports/football/${league}/matches`, { ttl: 30_000 });
+  const ev = raw.data?.events?.find((e) => e.id === id);
+  if (!ev) return { data: null, stale: raw.stale, cachedAt: raw.cachedAt };
+
+  const m = normalizeMatch(ev as ZstEvent, competitionFor(league));
+  // Enrich home/away teams with richer metadata (form, records, colors)
+  for (const c of ev.competitors ?? []) {
+    const t = c.team ?? {};
+    const rec = c.records?.find((x: any) => x.type === "total")?.summary ?? null;
+    const team = c.homeAway === "home" ? m.homeTeam : m.awayTeam;
+    team.record = rec ?? team.record;
+    team.form = c.form ?? null;
+    team.color = t.color ?? team.color;
+    team.logo = t.logo ?? team.logo;
+  }
+  return { data: m, stale: raw.stale, cachedAt: raw.cachedAt };
+}
+
+/** Sports categories (multi-sport tabs). */
+export async function getSportsCategories(): Promise<Loaded<string[]>> {
+  const r = await zstGet<{ categories?: string[] }>("/api/v1/sports/categories", { ttl: 60 * 60_000 });
+  if (r.ok && r.data?.categories?.length) return { ...toLoaded(r), data: r.data.categories };
+  return { data: ["Soccer", "Basketball", "Tennis", "Cricket"], stale: true };
+}
+
+/** Sports /all — generic events for a sport category. */
+export async function getSportsAll(category = "Soccer"): Promise<Loaded<Match[]>> {
+  const r = await zstGet<{ events?: Array<ZstEvent & { teams?: Array<any> }> }>("/api/v1/sports/all", { params: { category }, ttl: 30_000 });
+  if (!r.ok || !r.data?.events) return { data: [], stale: r.ok === false };
+  const matches = r.data.events.map((e) => {
+    const comps = (e.teams ?? []).map((t, i) => ({
+      id: String(t.id ?? i),
+      team: t.name ?? "Unknown",
+      abbreviation: "",
+      logo: null as unknown as string,
+      score: String(t.score ?? 0),
+      homeAway: (t.homeAway === "home" || (t.homeAway !== "away" && i === 0)) ? "home" : "away",
+      winner: !!t.winner,
+      record: null,
+    }));
+    return normalizeMatch({ ...e, competitors: comps as unknown as ZstCompetitor[] }, { key: category.toLowerCase(), slug: null, name: category, country: "" });
+  });
+  return { ...toLoaded(r), data: matches };
 }
 
 /** Stream (provider-dependent; returns null when unavailable). */
