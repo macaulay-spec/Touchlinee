@@ -55,6 +55,43 @@ The **real, working** paths carry an `/api/v1/` prefix:
 
 ## 4. Football endpoints — test results (all live-tested with the key)
 
+> **Full exhaustive test matrix (all 9 football + all 15 sports endpoints), 2026-08-21.**
+> Every endpoint below was called live with the key via `?apikey=`. ✅ = returns real data · ⚠️ = responds but data empty/mislabeled · ❌ = 404/502 not functional.
+
+**Football (`/api/v1/football/*`) — 9 endpoints**
+
+| Endpoint | Test | Result |
+|---|---|---|
+| `/leagues` | default | ✅ 10 leagues |
+| `/scoreboard?league=` | epl, seriea, ucl | ✅ real events incl. completed UCL final |
+| `/live` | default | ✅ `0` live (off-window) |
+| `/fixtures?league=` | epl, ucl | ✅ real fixtures |
+| `/standings?league=` | epl, laliga, seriea | ⚠️ **empty** `standings:[]` for every league |
+| `/teams?league=` | epl (20), bundesliga (18) | ✅ full rosters + logos + colors |
+| `/news?league=` | epl, laliga | ✅ real ESPN articles |
+| `/all-scores` | default | ✅ all 10 leagues in one call |
+| `/video?matchId=` | scheduled `401879301` AND completed `401862897` | ❌ **502 Bad Gateway on both** — upstream provider failing |
+
+**Sports (`/api/v1/sports/*`) — 15 endpoints**
+
+| Endpoint | Test | Result |
+|---|---|---|
+| `/live?category=` | Soccer, Football, Basketball, Tennis, Cricket | ✅ 0 live each (off-window) |
+| `/all?category=` | Soccer | ✅ simplified events (eng.1) |
+| `/categories` | default | ✅ 13 sport categories |
+| `/football/epl/standings` | default | ⚠️ raw ESPN event object, **not a standings table** |
+| `/football/epl/matches` | default | ✅ raw ESPN scoreboard (rich) |
+| `/football/laliga/standings` | default | ⚠️ raw ESPN event object |
+| `/football/laliga/matches` | default | ✅ raw ESPN scoreboard |
+| `/football/bundesliga/standings` | default | ❌ **502** |
+| `/football/seriea/standings` | default | ⚠️ raw ESPN event object |
+| `/football/ligue1/standings` | default | ❌ **404 Cannot GET** |
+| `/football/ucl/standings` | default | ❌ **404 Cannot GET** |
+| `/football/player/search?name=` | Ronaldo | ❌ **404 Cannot GET** |
+| `/football/team/search?name=` | Arsenal | ❌ **404 Cannot GET** |
+| `/football/leagues` | default | ❌ **404 Cannot GET** |
+| `/basketball/live` | default | ❌ **404 Cannot GET** |
+
 ### ✅ WORKING — rich, real data
 
 **`GET /api/v1/football/leagues`** → `{ count:10, leagues:[{key,slug,name,country}] }`
@@ -99,17 +136,24 @@ Article object: `{ headline, description, published, lastModified, images[], url
 
 ### ⚠️ PARTIAL / UNRELIABLE
 
-**`GET /api/v1/football/standings`** → ✅ route exists but returns **EMPTY**: `{ league:"EPL", season:"2024-25", count:0, standings:[] }`.
-**`GET /api/v1/sports/football/epl/standings`** → returns full raw ESPN event object (contains odds, not a clean table).
-> **Verdict:** Standings are **not reliable** — confirms the spec's warning. Do **NOT** build the Competition "Table" on it. Ship Table as a graceful empty/coming-soon state, or build it from results if needed.
+**`GET /api/v1/football/standings`** → ✅ route exists but returns **EMPTY** for every league tested (epl, laliga, seriea): `{ league, season:"2024-25", count:0, standings:[] }`.
 
-### ❌ BROKEN / NOT DEPLOYED (documented but 404)
+**`GET /api/v1/sports/football/{league}/standings`** → for leagues where it works (epl, laliga, seriea) it returns the **raw ESPN scoreboard event object** — i.e. *matches, not a standings table*. It is a **mislabeled endpoint**, not real league tables. (bundesliga → 502; ligue1, ucl → 404.)
 
-- `GET /api/v1/sports/football/team/search` → **404** ("Cannot GET") even with `?name=`.
+> **Verdict:** Standings are **not usable** — confirmed across all leagues. Do **NOT** build the Competition "Table" on ZST. Ship Table as a graceful empty/coming-soon state, or source standings from a second provider (football-data.org / API-Football).
+
+### ❌ BROKEN / NOT DEPLOYED (documented but 404/502)
+
+- `GET /api/v1/football/video?matchId=` → **502 Bad Gateway** on both scheduled and completed match ids (upstream stream provider failing).
+- `GET /api/v1/sports/football/team/search` → **404** even with `?name=`.
 - `GET /api/v1/sports/football/player/search` → **404** even with `?name=Ronaldo`.
+- `GET /api/v1/sports/football/leagues` → **404** (use `/football/leagues` instead).
 - `GET /api/v1/sports/basketball/live` → **404** (use `/sports/live?category=Basketball` instead).
+- `GET /api/v1/sports/football/ligue1/standings` → **404**.
+- `GET /api/v1/sports/football/ucl/standings` → **404**.
+- `GET /api/v1/sports/football/bundesliga/standings` → **502**.
 
-> These three are listed in the docs but are **not registered on the server**. Do not build critical UI on them.
+> These are listed in the docs but are **not (reliably) registered on the server**. Do not build critical UI on them.
 
 ### ❌ UNUSABLE FOR FOOTBALL
 
@@ -169,7 +213,7 @@ This maps **cleanly** onto Touchline's `Match` interface:
 **`GET /api/v1/football/video?matchId=…`**
 - Requires `?matchId=`. Missing → `400 "matchId query param required"`.
 - Docs promise: `{ matchId, count, embedUrl, streams:[{source, streamNo, language, m3u8, proxyUrl}] }` → m3u8 + embed for live matches.
-- **Live test:** with a real scheduled-match id (`401879301`) it returned a **502 Bad Gateway** from Cloudflare — the upstream scraper/provider failed for that (scheduled, non-live) match.
+- **Full live test (2026-08-21):** returned **502 Bad Gateway** for **both** a scheduled match id (`401879301`) **and** a completed match id (`401862897`, the UCL final). The upstream stream provider is failing for all states tested — it is not merely "no live match", the endpoint is currently non-functional end-to-end.
 
 > **Verdict / design impact (per spec §15–16):** streaming is **provider-dependent and currently unreliable** for non-live matches. Touchline's architecture must keep the `StreamProvider` layer fully **decoupled** from the data layer, treat `/football/video` as an optional provider (ZST is *metadata-first*), and show the "**LIVE MATCH — Streaming isn't available**" empty state rather than ever fabricating a URL. No fake streams. ✓ (Matches the spec.)
 
@@ -213,11 +257,14 @@ Live data currently shows **0 live matches** in the tested window (late-August o
 | Live page | `/football/live` (all leagues) | ✅ |
 | Matches / fixtures | `/football/fixtures`, `/football/scoreboard` | ✅ |
 | Match Center (score) | `/football/scoreboard`, `/sports/football/epl/matches` | ✅ |
-| WATCH LIVE | `/football/video?matchId=` | ⚠️ provider-dependent |
+| WATCH LIVE | `/football/video?matchId=` | ❌ 502 (both scheduled + completed) → keep provider layer + never fake |
 | Competitions | `/football/leagues` | ✅ |
-| Table (tab) | `/football/standings` | ⚠️ empty → ship empty/coming-soon |
-| Teams | `/football/teams` | ✅ |
+| Table (tab) | `/football/standings` | ⚠️ empty all leagues → second provider or empty state |
+| Teams | `/football/teams` | ✅ (all leagues) |
 | News | `/football/news` | ✅ |
+| Match Timeline | *not in verified set* | ❌ needs API-Football `fixtures/events` |
+| Match Stats | *not in verified set* | ❌ needs API-Football `fixtures/statistics` |
+| Match Lineups | *not in verified set* | ❌ needs API-Football `fixtures/lineups` |
 | Search (teams) | `/football/teams` (+ `/football/leagues`) | ✅ (no reliable ZST search route) |
 | Search (players) | `/sports/football/player/search` | ❌ 404 → use alternative |
 | Multi-sport tabs | `/sports/live?category=`, `/sports/categories` | ✅ |
@@ -228,17 +275,22 @@ Live data currently shows **0 live matches** in the tested window (late-August o
 ## 10. Risks & open items
 
 1. **Path prefix** — must use `/api/v1/` (spec's paths 404).
-2. **Standings empty** — competition Table cannot be real yet.
-3. **Search routes broken (404)** — global search for teams/players can't rely on ZST; use `/football/teams` client-side filtering or an internal index.
+2. **Standings unusable** — `/football/standings` empty for every league; `/sports/football/{league}/standings` returns match events, not a table. Source from a second provider or ship an empty/coming-soon table.
+3. **Search routes broken (404)** — team/player search can't rely on ZST; use `/football/teams` client-side filtering or an internal index.
 4. **`search/news` is Hacker News, not football** — use `/football/news` for the editorial layer.
-5. **Streams** — `/football/video` 502 for non-live matches; keep provider-agnostic + never fake streams.
-6. **Rate limit 200/day** — aggressive caching is mandatory; add backoff/queueing on the server.
-7. **Docs vs. implementation drift** — a few docs examples don't match live responses (e.g. `/football/live` envelope, `/sports/live` source). Trust live-testing over docs.
+5. **Streams** — `/football/video` returns **502 for both scheduled and completed matches**; it's currently non-functional. Keep the `StreamProvider` layer decoupled + never fake streams.
+6. **No per-match detail (timeline/stats/lineups)** — the verified ZST set has no fixtures/events, fixtures/statistics, or fixtures/lineups. Match Center depth needs a second provider (API-Football) or a graceful state.
+7. **Rate limit 200/day** — aggressive caching is mandatory; add backoff/queueing on the server.
+8. **Docs vs. implementation drift** — several docs examples don't match live responses (e.g. `/football/live` envelope, `/sports/live` source, `sports/football/leagues` documented but 404, `*standing` endpoints mislabeled). Trust live-testing over docs.
 
 ---
 
 ## Summary
 
-ZST LABS **is live and authenticated successfully** with the provided key. The **football layer (`/api/v1/football/*`, ESPN-backed) is genuinely usable** for scores, fixtures, teams, leagues and news — enough to power the entire Touchline core (Home, Live, Matches, Match Center, Teams, News). **Streaming is provider-dependent**, and **standings + team/player search are not reliable**, so those features must be built defensively (empty states / fallbacks) per the spec's own warnings.
+ZST LABS **is live and authenticated successfully** with the provided key. After a **full exhaustive test of all 9 football + 15 sports endpoints**:
 
-Next step when ready: scaffold the Touchline app with a server-side `/lib/zst` client wired to these verified endpoints, keeping the designed premium UI as the reference.
+- **Genuinely usable (real data):** `football/leagues`, `scoreboard`, `live`, `fixtures`, `teams` (all leagues), `news`, `all-scores`; `sports/live` (all categories), `sports/all`, `sports/categories`, `sports/football/{epl,laliga,seriea}/matches` (raw ESPN). Enough to power Touchline's core — Home, Live, Matches, Match Center scoreboard, Teams, News.
+- **Not usable / broken:** `football/standings` (empty all leagues), `football/video` (502 all match states), `sports/football/{ligue1,ucl}/standings` (404), `bundesliga/standings` (502), `sports/football/leagues` (404), `team/search` + `player/search` (404), `sports/basketball/live` (404), and `search/news` (Hacker News, not football).
+- **Missing entirely from the verified set:** per-match timeline, statistics, lineups, and real standings tables — the Match Center depth tabs. These need a **second provider** (e.g. API-Football 100 req/day free, or football-data.org) or a graceful empty state.
+
+The Touchline app is already scaffolded with a server-side `/lib/zst` client on the verified endpoints, normalized data model, TTL cache + stale-while-revalidate, and resilient real-data fallback — with the designed premium UI as the reference.
