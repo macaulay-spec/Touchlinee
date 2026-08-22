@@ -8,7 +8,7 @@ import { ScoreboardCard } from "@/components/ScoreboardCard";
 import MatchRow from "@/components/MatchRow";
 import { EmptyState, MatchListSkeleton } from "@/components/states";
 import LiveDot from "@/components/LiveDot";
-import { formatKickoffTime, formatDayHeader } from "@/lib/format";
+import { formatKickoffTime, formatDayHeader, isToday } from "@/lib/format";
 
 interface LiveData {
   count: number;
@@ -32,8 +32,13 @@ export default function HomeClient() {
   const all = usePoll<MatchesData>("/api/matches", 30000);
 
   const liveMatches = live.data?.liveMatches ?? [];
-  const today = (all.data?.matches ?? []).filter((m) => m.status.state === "pre");
-  const featured = today[0] ?? liveMatches[0];
+  // Today's matches = anything kicking off today (scheduled, live, or finished today).
+  const today = (all.data?.matches ?? []).filter((m) => isToday(m.kickoff));
+  // Featured = a live match if any, else the first upcoming today match.
+  const featured =
+    liveMatches[0] ??
+    today.find((m) => m.status.state === "pre") ??
+    today[0];
 
   const byLeague = new Map<string, Match[]>();
   for (const m of today) {

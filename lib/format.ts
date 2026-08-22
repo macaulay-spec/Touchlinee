@@ -35,3 +35,16 @@ export function formatDayHeader(iso: string | null): string {
   if (same(d, tmr)) return "Tomorrow";
   return d.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
 }
+
+/** True if the kickoff ISO falls on today's calendar date. */
+export function isToday(iso: string | null): boolean {
+  if (!iso) return false;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return false;
+  const now = new Date();
+  return (
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate()
+  );
+}

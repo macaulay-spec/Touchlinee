@@ -1,22 +1,41 @@
 "use client";
+import { useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Heart, Settings, LogOut, Bell, ChevronRight } from "lucide-react";
-import { useLocalStorage } from "@/lib/hooks/useLocalStorage";
+import { useAuth } from "@/lib/auth/useAuth";
 
 export default function ProfilePage() {
-  const [favorites] = useLocalStorage<string[]>("tl:favorites", []);
+  const router = useRouter();
+  const { user, loading, refresh } = useAuth();
+
+  useEffect(() => {
+    if (!loading && !user) router.replace("/auth?mode=signin");
+  }, [user, loading, router]);
+
+  async function signOut() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    await refresh();
+    router.push("/onboarding");
+  }
+
+  if (loading || !user) return <div className="min-h-[60vh]" />;
+
+  const initials = (user.displayName || user.email || "?").slice(0, 1).toUpperCase();
+  const following = user.followingTeams?.length ?? 0;
+
   return (
     <div className="animate-fade-in pt-8 max-w-2xl mx-auto">
       <div className="flex flex-col items-center text-center mb-10">
         <div className="h-24 w-24 rounded-full bg-gradient-to-br from-ink-3 to-graphite hairline flex items-center justify-center mb-4">
-          <span className="text-3xl font-bold text-soft">A</span>
+          <span className="text-3xl font-bold text-soft">{initials}</span>
         </div>
-        <h1 className="text-2xl font-bold tracking-tightest text-cream">Alex Johnson</h1>
-        <p className="text-sm text-soft mt-1">alex@example.com</p>
+        <h1 className="text-2xl font-bold tracking-tightest text-cream">{user.displayName ?? "Football Fan"}</h1>
+        <p className="text-sm text-soft mt-1">{user.email}</p>
         <div className="flex gap-8 mt-6">
-          <Stat n={favorites.length} label="Following" />
-          <Stat n={34} label="Matches" />
-          <Stat n={8} label="Badges" />
+          <Stat n={following} label="Following" />
+          <Stat n={user.followingCompetitions?.length ?? 0} label="Competitions" />
+          <Stat n={1} label="Season" />
         </div>
       </div>
 
@@ -33,7 +52,7 @@ export default function ProfilePage() {
           <Settings className="h-5 w-5 text-soft" strokeWidth={1.5} /> <span className="text-sm text-cream">Settings</span>
           <ChevronRight className="ml-auto h-4 w-4 text-soft" />
         </Link>
-        <button className="flex items-center gap-3 px-5 py-4 hover:bg-ink-3 transition-colors text-left w-full">
+        <button onClick={signOut} className="flex w-full items-center gap-3 px-5 py-4 hover:bg-ink-3 transition-colors text-left">
           <LogOut className="h-5 w-5 text-soft" strokeWidth={1.5} /> <span className="text-sm text-cream">Sign out</span>
         </button>
       </div>

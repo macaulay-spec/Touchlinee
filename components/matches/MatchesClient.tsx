@@ -6,6 +6,7 @@ import type { Match } from "@/lib/types";
 import MatchRow from "@/components/MatchRow";
 import { EmptyState, MatchListSkeleton } from "@/components/states";
 import { CalendarDays } from "lucide-react";
+import { isToday } from "@/lib/format";
 
 interface MatchesData {
   leagues: string[];
@@ -15,11 +16,25 @@ interface MatchesData {
 const days = ["Today", "Tomorrow"] as const;
 type Day = (typeof days)[number];
 
+function isOnDate(iso: string | null, target: Date): boolean {
+  if (!iso) return false;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return false;
+  return (
+    d.getFullYear() === target.getFullYear() &&
+    d.getMonth() === target.getMonth() &&
+    d.getDate() === target.getDate()
+  );
+}
+
 export default function MatchesClient() {
   const [day, setDay] = useState<Day>("Today");
   const all = usePoll<MatchesData>("/api/matches", 30000);
 
-  const matches = all.data?.matches ?? [];
+  const target = new Date();
+  if (day === "Tomorrow") target.setDate(target.getDate() + 1);
+
+  const matches = (all.data?.matches ?? []).filter((m) => isOnDate(m.kickoff, target));
   const byLeague = new Map<string, Match[]>();
   for (const m of matches) {
     const arr = byLeague.get(m.competition.name) ?? [];

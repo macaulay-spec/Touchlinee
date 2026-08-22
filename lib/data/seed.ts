@@ -96,6 +96,16 @@ function evt(
   };
 }
 
+// Build ISO date strings relative to "now" so the seed always reflects
+// today/tomorrow correctly regardless of when the app runs (the preview
+// relies on this seed because the sandbox cannot reach the live APIs).
+function at(hour: number, minute = 0, dayOffset = 0): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + dayOffset);
+  d.setUTCHours(hour, minute, 0, 0);
+  return d.toISOString();
+}
+
 export const seedAllScores: ZstEnvelope<{ leagues: number; data: Array<{ leagueKey: string; league: string; country: string; count: number; events: ZstEvent[] }> }> = {
   status: true,
   statusCode: 200,
@@ -108,10 +118,10 @@ export const seedAllScores: ZstEnvelope<{ leagues: number; data: Array<{ leagueK
         country: "England",
         count: 4,
         events: [
-          evt("401879301", "Coventry City at Arsenal", "COV @ ARS", "2026-08-21T19:00Z", "pre", "Scheduled", "0'", ["388", "Coventry City", "COV", "388", "0"], ["359", "Arsenal", "ARS", "359", "0"], "Emirates Stadium", "epl"),
-          evt("401879302", "Brighton at Liverpool", "BHA @ LIV", "2026-08-21T19:00Z", "pre", "Scheduled", "0'", ["331", "Brighton & Hove Albion", "BHA", "331", "0"], ["364", "Liverpool", "LIV", "364", "0"], "Amex Stadium", "epl"),
-          evt("401879303", "Chelsea at Manchester City", "CHE @ MNC", "2026-08-21T20:30Z", "pre", "Scheduled", "0'", ["363", "Chelsea", "CHE", "363", "0"], ["382", "Manchester City", "MNC", "382", "0"], "Stamford Bridge", "epl"),
-          evt("401879304", "Tottenham at Manchester United", "TOT @ MAN", "2026-08-21T18:30Z", "pre", "Scheduled", "0'", ["367", "Tottenham Hotspur", "TOT", "367", "0"], ["360", "Manchester United", "MAN", "360", "0"], "Tottenham Hotspur Stadium", "epl"),
+          evt("401879301", "Coventry City at Arsenal", "COV @ ARS", at(19), "post", "Full Time", "90'+5'", ["388", "Coventry City", "COV", "388", "0"], ["359", "Arsenal", "ARS", "359", "3"], "Emirates Stadium", "epl"),
+          evt("401879302", "Brighton at Liverpool", "BHA @ LIV", at(19), "post", "Full Time", "90'+4'", ["331", "Brighton & Hove Albion", "BHA", "331", "1"], ["364", "Liverpool", "LIV", "364", "2"], "Amex Stadium", "epl"),
+          evt("401879303", "Chelsea at Manchester City", "CHE @ MNC", at(20, 30), "pre", "Scheduled", "0'", ["363", "Chelsea", "CHE", "363", "0"], ["382", "Manchester City", "MNC", "382", "0"], "Stamford Bridge", "epl"),
+          evt("401879304", "Tottenham at Manchester United", "TOT @ MAN", at(18, 30), "post", "Full Time", "90'", ["367", "Tottenham Hotspur", "TOT", "367", "0"], ["360", "Manchester United", "MAN", "360", "1"], "Tottenham Hotspur Stadium", "epl"),
         ],
       },
       {
@@ -120,9 +130,9 @@ export const seedAllScores: ZstEnvelope<{ leagues: number; data: Array<{ leagueK
         country: "Spain",
         count: 3,
         events: [
-          evt("401882914", "Real Sociedad at Real Betis", "RSO @ BET", "2026-08-21T19:00Z", "pre", "Scheduled", "0'", ["89", "Real Sociedad", "RSO", "89", "0"], ["244", "Real Betis", "BET", "244", "0"], "Estadio La Cartuja", "laliga"),
-          evt("401882915", "Athletic Club at Atlético Madrid", "ATH @ ATM", "2026-08-21T21:00Z", "pre", "Scheduled", "0'", ["228", "Athletic Club", "ATH", "228", "0"], ["241", "Atlético Madrid", "ATM", "241", "0"], "San Mamés", "laliga"),
-          evt("401882916", "Real Madrid at Valencia", "RMA @ VAL", "2026-08-21T21:00Z", "pre", "Scheduled", "0'", ["243", "Real Madrid", "RMA", "243", "0"], ["2441", "Valencia", "VAL", "2441", "0"], "Santiago Bernabéu", "laliga"),
+          evt("401882914", "Real Sociedad at Real Betis", "RSO @ BET", at(19), "post", "Full Time", "90'", ["89", "Real Sociedad", "RSO", "89", "0"], ["244", "Real Betis", "BET", "244", "1"], "Estadio La Cartuja", "laliga"),
+          evt("401882915", "Athletic Club at Atlético Madrid", "ATH @ ATM", at(21), "pre", "Scheduled", "0'", ["228", "Athletic Club", "ATH", "228", "0"], ["241", "Atlético Madrid", "ATM", "241", "0"], "San Mamés", "laliga"),
+          evt("401882916", "Real Madrid at Valencia", "RMA @ VAL", at(21), "pre", "Scheduled", "0'", ["243", "Real Madrid", "RMA", "243", "0"], ["2441", "Valencia", "VAL", "2441", "0"], "Santiago Bernabéu", "laliga"),
         ],
       },
       {
@@ -131,9 +141,9 @@ export const seedAllScores: ZstEnvelope<{ leagues: number; data: Array<{ leagueK
         country: "Italy",
         count: 3,
         events: [
-          evt("401874931", "Monza at Internazionale", "MON @ INT", "2026-08-22T16:30Z", "pre", "Scheduled", "0'", ["4007", "Monza", "MON", "4007", "0"], ["110", "Internazionale", "INT", "110", "0"], "San Siro", "seriea"),
-          evt("401874929", "Napoli at Genoa", "NAP @ GEN", "2026-08-22T18:45Z", "pre", "Scheduled", "0'", ["3263", "Genoa", "GEN", "3263", "0"], ["114", "Napoli", "NAP", "114", "0"], "Stadio Luigi Ferraris", "seriea"),
-          evt("401874747", "Cagliari at Parma", "CAG @ PAR", "2026-08-22T18:45Z", "pre", "Scheduled", "0'", ["115", "Parma", "PAR", "115", "0"], ["2925", "Cagliari", "CAG", "2925", "0"], "Ennio Tardini", "seriea"),
+          evt("401874931", "Monza at Internazionale", "MON @ INT", at(16, 30), "pre", "Scheduled", "0'", ["4007", "Monza", "MON", "4007", "0"], ["110", "Internazionale", "INT", "110", "0"], "San Siro", "seriea"),
+          evt("401874929", "Napoli at Genoa", "NAP @ GEN", at(18, 45), "pre", "Scheduled", "0'", ["3263", "Genoa", "GEN", "3263", "0"], ["114", "Napoli", "NAP", "114", "0"], "Stadio Luigi Ferraris", "seriea"),
+          evt("401874747", "Cagliari at Parma", "CAG @ PAR", at(18, 45), "pre", "Scheduled", "0'", ["115", "Parma", "PAR", "115", "0"], ["2925", "Cagliari", "CAG", "2925", "0"], "Ennio Tardini", "seriea"),
         ],
       },
       {
@@ -142,8 +152,8 @@ export const seedAllScores: ZstEnvelope<{ leagues: number; data: Array<{ leagueK
         country: "France",
         count: 2,
         events: [
-          evt("401876489", "Strasbourg at Marseille", "STR @ OLM", "2026-08-21T18:45Z", "pre", "Scheduled", "0'", ["180", "Strasbourg", "STR", "180", "0"], ["176", "Marseille", "OLM", "176", "0"], "Stade Vélodrome", "ligue1"),
-          evt("401876490", "PSG at Lyon", "PSG @ OL", "2026-08-21T20:45Z", "pre", "Scheduled", "0'", ["160", "Paris Saint-Germain", "PSG", "160", "0"], ["166", "Lyon", "OL", "166", "0"], "Parc des Princes", "ligue1"),
+          evt("401876489", "Strasbourg at Marseille", "STR @ OLM", at(18, 45), "post", "Full Time", "90'+8'", ["180", "Strasbourg", "STR", "180", "0"], ["176", "Marseille", "OLM", "176", "4"], "Stade Vélodrome", "ligue1"),
+          evt("401876490", "PSG at Lyon", "PSG @ OL", at(20, 45), "pre", "Scheduled", "0'", ["160", "Paris Saint-Germain", "PSG", "160", "0"], ["166", "Lyon", "OL", "166", "0"], "Parc des Princes", "ligue1"),
         ],
       },
     ],
