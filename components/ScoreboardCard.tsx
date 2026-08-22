@@ -28,7 +28,7 @@ export function ScoreboardCard({ match, index = 0 }: { match: Match; index?: num
         </div>
 
         <div className="flex items-center gap-3">
-          <TeamLogo src={match.homeTeam.logo} name={match.homeTeam.name} size={40} />
+          <TeamLogo src={match.homeTeam.logo} name={match.homeTeam.name} color={match.homeTeam.color} size={40} />
           <div className="flex-1 min-w-0">
             <p className="truncate text-sm font-medium text-cream">{match.homeTeam.name}</p>
           </div>
@@ -38,7 +38,7 @@ export function ScoreboardCard({ match, index = 0 }: { match: Match; index?: num
         <div className="my-2.5 h-px bg-line" />
 
         <div className="flex items-center gap-3">
-          <TeamLogo src={match.awayTeam.logo} name={match.awayTeam.name} size={40} />
+          <TeamLogo src={match.awayTeam.logo} name={match.awayTeam.name} color={match.awayTeam.color} size={40} />
           <div className="flex-1 min-w-0">
             <p className="truncate text-sm font-medium text-cream">{match.awayTeam.name}</p>
           </div>

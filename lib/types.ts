@@ -110,3 +110,72 @@ export interface ApiEnvelope<T> {
   stale?: boolean;
   source?: string;
 }
+
+// ── Player / stats models ────────────────────────────────────
+export interface PlayerStats {
+  appearances?: number;
+  goals?: number;
+  assists?: number;
+  yellowCards?: number;
+  redCards?: number;
+  minutes?: number;
+  rating?: number | null;
+}
+
+export interface Player {
+  id: string;
+  externalId: string;
+  name: string;
+  photo: string | null;
+  logo: string | null; // alias used by search UI
+  nationality: string | null;
+  age: number | null;
+  position: string | null;
+  currentTeam: { id: string; name: string } | null;
+  location: string | null; // team name (search UI)
+  stats?: PlayerStats;
+}
+
+export interface TeamStats {
+  played?: number;
+  wins?: number;
+  draws?: number;
+  losses?: number;
+  goalsFor?: number;
+  goalsAgainst?: number;
+  goalDifference?: number;
+  points?: number;
+}
+
+export interface MatchStats {
+  possession?: { home: number | null; away: number | null };
+  shots?: { home: number | null; away: number | null };
+  shotsOnTarget?: { home: number | null; away: number | null };
+  corners?: { home: number | null; away: number | null };
+  fouls?: { home: number | null; away: number | null };
+  offsides?: { home: number | null; away: number | null };
+  xG?: { home: number | null; away: number | null };
+  raw?: Array<Record<string, unknown>>;
+}
+
+export interface LineupPlayer {
+  number?: string | number | null;
+  name: string;
+  position?: string | null;
+  starter: boolean;
+}
+
+export interface Lineup {
+  team: Team;
+  formation: string | null;
+  players: LineupPlayer[];
+  bench: LineupPlayer[];
+}
+
+export interface SearchResult {
+  teams: Team[];
+  players: Player[];
+  matches: Match[];
+  competitions: Competition[];
+  news: NewsArticle[];
+}

@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { Search as SearchIcon, X, Command } from "lucide-react";
 import TeamLogo from "@/components/TeamLogo";
 import { SkeletonBlock } from "@/components/states";
-import type { Team, Match, Competition, NewsArticle } from "@/lib/types";
+import type { Team, Match, Competition, NewsArticle, Player } from "@/lib/types";
 
 interface Results {
   query: string;
   teams: Team[];
-  players: Team[];
+  players: Player[];
   matches: Match[];
   competitions: Competition[];
   news: NewsArticle[];

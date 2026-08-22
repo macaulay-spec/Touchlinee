@@ -1,12 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, Radio, Play, Maximize, Volume2, Settings, Captions } from "lucide-react";
+import { ChevronLeft, Radio } from "lucide-react";
 import { SkeletonBlock } from "@/components/states";
+import NativeHlsPlayer from "./NativeHlsPlayer";
 
 interface StreamData {
   available: boolean;
-  data: { embedUrl: string | null; streams: Array<{ source: string; m3u8: string | null; proxyUrl: string | null }> } | null;
+  data: {
+    embedUrl: string | null;
+    streams: Array<{ source: string; m3u8: string | null; proxyUrl: string | null }>;
+  } | null;
 }
 
 export default function WatchClient({ id }: { id: string }) {
@@ -31,7 +35,10 @@ export default function WatchClient({ id }: { id: string }) {
     );
   }
 
-  const available = state.stream?.available && state.stream?.data?.streams?.length;
+  const data = state.stream?.data;
+  const streams = data?.streams ?? [];
+  const m3u8 = streams.find((s) => s.m3u8)?.m3u8 ?? null;
+  const embed = data?.embedUrl ?? (m3u8 ? null : streams[0]?.proxyUrl ?? null);
 
   return (
     <div className="animate-fade-in pt-6">
@@ -39,31 +46,20 @@ export default function WatchClient({ id }: { id: string }) {
         <ChevronLeft className="h-4 w-4" /> Match Center
       </Link>
 
-      {available ? (
+      {m3u8 ? (
         <div className="overflow-hidden rounded-3xl bg-black shadow-lift">
-          <div className="relative aspect-video bg-ink">
-            <video
-              className="absolute inset-0 h-full w-full"
-              controls
-              playsInline
-              src={state.stream!.data!.streams[0].m3u8 ?? undefined}
-              poster=""
-            />
-            {/* fallback hint for browsers without native HLS */}
-            {!state.stream!.data!.streams[0].m3u8 && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center px-6">
-                <Play className="h-8 w-8 text-soft" />
-                <p className="text-sm text-soft">A stream is authorized. If it doesn't autoplay, check your browser.</p>
-              </div>
-            )}
-            {/* Controls chrome (native controls used; this is a design surface) */}
-            <div className="absolute bottom-3 right-4 flex items-center gap-3 text-cream/70">
-              <Settings className="h-5 w-5" strokeWidth={1.5} />
-              <Captions className="h-5 w-5" strokeWidth={1.5} />
-              <Volume2 className="h-5 w-5" strokeWidth={1.5} />
-              <Maximize className="h-5 w-5" strokeWidth={1.5} />
-            </div>
-          </div>
+          <NativeHlsPlayer src={m3u8} />
+        </div>
+      ) : embed ? (
+        <div className="overflow-hidden rounded-3xl bg-black shadow-lift">
+          <iframe
+            src={embed}
+            className="aspect-video w-full"
+            allowFullScreen
+            allow="autoplay; fullscreen; picture-in-picture"
+            sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+            title="Match stream"
+          />
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center text-center rounded-3xl bg-ink-2 hairline px-6 py-20">

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cacheStats } from "@/lib/cache";
-import { BASE } from "@/lib/zst/client";
+import { BASE as GOAL_BASE } from "@/lib/goal/client";
 import { getFixtures, getLeagues, getLiveMatches, getNews, getStandings, getTeams } from "@/lib/zst/football";
 
 export const dynamic = "force-dynamic";
@@ -21,8 +21,8 @@ export async function GET() {
 
   return NextResponse.json({
     status: true,
-    source: "ESPN",
-    base: BASE,
+    source: "GOAL",
+    base: GOAL_BASE,
     checkedAt: Date.now(),
     latencyMs: Date.now() - t0,
     cache: cacheStats(),

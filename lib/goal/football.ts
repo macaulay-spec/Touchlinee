@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { goalGet, GoalResult } from "./client";
-import { Match, Standing, Team, MatchEvent, Competition } from "@/lib/types";
+import { Match, Standing, Team, MatchEvent, Competition, Player, TeamStats, NewsArticle } from "@/lib/types";
 
 export interface Loaded<T> {
   data: T;
@@ -305,21 +305,165 @@ export async function getGoalLineups(fixtureId: number | string): Promise<Loaded
 }
 
 /** Player search by name. */
-export async function getGoalPlayers(query: string): Promise<Loaded<Team[]>> {
+export async function getGoalPlayers(query: string): Promise<Loaded<Player[]>> {
   const r = await goalGet<unknown>("/players/search", { params: { q: query }, ttl: 60 * 60_000 });
   if (!r.ok) return { data: [], stale: r.ok === false };
-  const list = arr(r.data) as Array<{ id?: number | string; name?: string; team?: GoalTeamRef; photo?: string }>;
-  const teams: Team[] = list.map((p, i) => ({
+  const list = arr(r.data) as GoalPlayerRaw[];
+  return { data: list.map((p, i) => gplayer(p, i)), stale: r.stale, cachedAt: r.cachedAt };
+}
+
+// ── Team / player / match-detail providers ──────────────────
+
+interface GoalPlayerRaw {
+  id?: number | string;
+  name?: string;
+  photo?: string | null;
+  image?: string | null;
+  nationality?: string | null;
+  age?: number | string | null;
+  position?: string | null;
+  team?: GoalTeamRef | null;
+  appearances?: number | string;
+  goals?: number | string;
+  assists?: number | string;
+  yellowCards?: number | string;
+  redCards?: number | string;
+  minutes?: number | string;
+  rating?: number | string | null;
+  [k: string]: unknown;
+}
+
+function gplayer(p: GoalPlayerRaw, i: number): Player {
+  const team = p.team ?? {};
+  const name = p.name ?? "Player";
+  const photo = p.photo ?? p.image ?? null;
+  return {
     id: String(p.id ?? i),
     externalId: String(p.id ?? i),
-    name: p.name ?? "Player",
-    shortName: p.name ?? "Player",
+    name,
+    photo,
+    logo: photo,
+    nationality: p.nationality ?? null,
+    age: p.age != null ? Number(p.age) : null,
+    position: p.position ?? null,
+    currentTeam: team.id ? { id: String(team.id), name: team.name ?? "Unknown" } : null,
+    location: team.name ?? null,
+    stats: {
+      appearances: p.appearances != null ? Number(p.appearances) : undefined,
+      goals: p.goals != null ? Number(p.goals) : undefined,
+      assists: p.assists != null ? Number(p.assists) : undefined,
+      yellowCards: p.yellowCards != null ? Number(p.yellowCards) : undefined,
+      redCards: p.redCards != null ? Number(p.redCards) : undefined,
+      minutes: p.minutes != null ? Number(p.minutes) : undefined,
+      rating: p.rating != null ? Number(p.rating) : null,
+    },
+  };
+}
+
+/** Player profile by id. */
+export async function getGoalPlayer(playerId: number | string): Promise<Loaded<Player | null>> {
+  const r = await goalGet<unknown>(`/players/${playerId}`, { ttl: 60 * 60_000 });
+  if (!r.ok) return { data: null, stale: r.ok === false };
+  const raw = (r.data as GoalPlayerRaw) ?? (Array.isArray(r.data) ? r.data[0] : null);
+  return { data: raw ? gplayer(raw, 0) : null, stale: r.stale, cachedAt: r.cachedAt };
+}
+
+/** Team profile by id. */
+export async function getGoalTeam(teamId: number | string): Promise<Loaded<Team | null>> {
+  const r = await goalGet<unknown>(`/teams/${teamId}`, { ttl: 60 * 60_000 });
+  if (!r.ok) return { data: null, stale: r.ok === false };
+  const t = (r.data as GoalTeamRef) ?? (Array.isArray(r.data) ? r.data[0] : null);
+  if (!t) return { data: null, stale: false };
+  const team: Team = {
+    id: String(t.id ?? teamId),
+    externalId: String(t.id ?? teamId),
+    name: t.name ?? "Unknown",
+    shortName: t.shortName ?? t.name ?? "Unknown",
     abbreviation: "",
-    logo: p.photo ?? null,
+    logo: t.logo ?? t.badge ?? null,
     color: null,
-    location: p.team?.name ?? null,
+    location: null,
     record: null,
     form: null,
-  }));
-  return { data: teams, stale: r.stale, cachedAt: r.cachedAt };
+  };
+  return { data: team, stale: r.stale, cachedAt: r.cachedAt };
+}
+
+/** Team squad (players) by team id. */
+export async function getGoalTeamSquad(teamId: number | string): Promise<Loaded<Player[]>> {
+  const r = await goalGet<unknown>(`/teams/${teamId}/players`, { ttl: 60 * 60_000 });
+  if (!r.ok) return { data: [], stale: r.ok === false };
+  return { data: arr(r.data).map((p, i) => gplayer(p as GoalPlayerRaw, i)), stale: r.stale, cachedAt: r.cachedAt };
+}
+
+/** Team statistics by team id. */
+export async function getGoalTeamStats(teamId: number | string): Promise<Loaded<TeamStats | null>> {
+  const r = await goalGet<unknown>(`/teams/${teamId}/statistics`, { ttl: 60 * 60_000 });
+  if (!r.ok) return { data: null, stale: r.ok === false };
+  const d = (r.data ?? {}) as {
+    played?: unknown; wins?: unknown; draws?: unknown; losses?: unknown;
+    goalsFor?: unknown; goalsAgainst?: unknown; goalDifference?: unknown; goalDiff?: unknown;
+    points?: unknown;
+    all?: { played?: unknown; win?: unknown; draw?: unknown; lose?: unknown; goals?: { for?: unknown; against?: unknown } };
+  };
+  const num = (v: unknown) => (v != null ? Number(v) : undefined);
+  return {
+    data: {
+      played: num(d.played ?? d.all?.played),
+      wins: num(d.wins ?? d.all?.win),
+      draws: num(d.draws ?? d.all?.draw),
+      losses: num(d.losses ?? d.all?.lose),
+      goalsFor: num(d.goalsFor ?? d.all?.goals?.for),
+      goalsAgainst: num(d.goalsAgainst ?? d.all?.goals?.against),
+      goalDifference: num(d.goalDifference ?? d.goalDiff),
+      points: num(d.points),
+    },
+    stale: r.stale,
+    cachedAt: r.cachedAt,
+  };
+}
+
+/** Match detail by fixture id. */
+export async function getGoalMatchDetail(fixtureId: number | string): Promise<Loaded<Match | null>> {
+  const r = await goalGet<unknown>(`/fixtures/${fixtureId}`, { ttl: 20_000 });
+  if (!r.ok) return { data: null, stale: r.ok === false };
+  const f = (r.data as GoalFixture) ?? (Array.isArray(r.data) ? r.data[0] : null);
+  return { data: f ? fi(f, 0) : null, stale: r.stale, cachedAt: r.cachedAt };
+}
+
+/** League top scorers. */
+export async function getGoalTopScorers(leagueId: number | string): Promise<Loaded<Player[]>> {
+  const r = await goalGet<unknown>(`/leagues/${leagueId}/top-scorers`, { ttl: 60 * 60_000 });
+  if (!r.ok) return { data: [], stale: r.ok === false };
+  return { data: arr(r.data).map((p, i) => gplayer(p as GoalPlayerRaw, i)), stale: r.stale, cachedAt: r.cachedAt };
+}
+
+/** Recent video highlights, mapped to the news model (GOAL has no articles). */
+export async function getGoalHighlights(): Promise<Loaded<NewsArticle[]>> {
+  const r = await goalGet<unknown>("/videos/recent", { ttl: 10 * 60_000 });
+  if (!r.ok) return { data: [], stale: r.ok === false };
+  const list = arr(r.data) as Array<Record<string, unknown>>;
+  const articles: NewsArticle[] = list.map((v, i) => {
+    const title = String(v?.title ?? v?.name ?? v?.headline ?? "Highlight");
+    const thumb = (v?.thumbnail ?? v?.image ?? v?.thumb) as string | undefined;
+    const url = (v?.url ?? v?.link ?? v?.videoUrl) as string | undefined;
+    return {
+      id: url || String(v?.id ?? i),
+      headline: title,
+      description: String(v?.description ?? ""),
+      published: String(v?.publishedAt ?? v?.date ?? ""),
+      url: url ?? "",
+      author: null,
+      images: thumb ? [thumb] : [],
+      premium: false,
+    };
+  });
+  return { data: articles, stale: r.stale, cachedAt: r.cachedAt };
+}
+
+/** H2H between two teams. */
+export async function getGoalH2H(team1: number | string, team2: number | string): Promise<Loaded<Array<Record<string, unknown>>>> {
+  const r = await goalGet<unknown>(`/h2h/${team1}/${team2}`, { ttl: 60 * 60_000 });
+  if (!r.ok) return { data: [], stale: r.ok === false };
+  return { data: arr(r.data) as Array<Record<string, unknown>>, stale: r.stale, cachedAt: r.cachedAt };
 }

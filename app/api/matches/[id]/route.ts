@@ -9,8 +9,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     if (!data) {
       return NextResponse.json({ status: false, error: "Match not found" }, { status: 404 });
     }
-    // Enrich with the richer raw ESPN object (form, records, colors) when available.
-    const detail = await getMatchDetail(params.id, data.competition.key);
+    // Enrich with the GOAL fixture detail when available.
+    const detail = await getMatchDetail(params.id);
     const enriched = detail.data ?? data;
     return NextResponse.json({
       status: true,

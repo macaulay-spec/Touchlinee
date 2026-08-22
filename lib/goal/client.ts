@@ -16,7 +16,7 @@
 
 import { cacheGet, cacheGetStale, cacheSet } from "@/lib/cache";
 
-const BASE = process.env.GOAL_BASE_URL || "https://api.goal-api.com/v1";
+export const BASE = process.env.GOAL_BASE_URL || "https://api.goal-api.com/v1";
 const API_KEY = process.env.GOAL_API_KEY || "";
 
 export interface GoalCallOptions {

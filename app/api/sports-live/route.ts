@@ -1,23 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { zstGet } from "@/lib/zst/client";
-import { ZstEvent } from "@/lib/zst/types";
+import { getSportsAll } from "@/lib/zst/football";
 
 export const dynamic = "force-dynamic";
 
-// Forward to ZST sports/live server-side (multi-sport tabs).
+// Multi-sport live feed. GOAL is football-only, so non-football categories
+// return empty gracefully; football delegates to the live provider.
 export async function GET(req: NextRequest) {
   const category = req.nextUrl.searchParams.get("category") || "Football";
   try {
-    const r = await zstGet<{ source?: string; liveCount?: number; events?: ZstEvent[] }>("/api/v1/sports/live", {
-      params: { category },
-      ttl: 10000,
-    });
-    const events = r.data?.events ?? [];
+    const { data, stale, cachedAt } = await getSportsAll(category);
     return NextResponse.json({
       status: true,
-      data: { category, liveCount: r.data?.liveCount ?? events.length, events },
-      stale: r.stale,
-      cachedAt: r.cachedAt ?? null,
+      data: { category, liveCount: data.length, events: data },
+      stale,
+      cachedAt: cachedAt ?? null,
       updatedAt: Date.now(),
     });
   } catch (e) {
