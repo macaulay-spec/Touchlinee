@@ -134,6 +134,80 @@ function arr(data: unknown): any[] {
   return [];
 }
 
+// ── Leagues / teams / fixtures ──
+
+interface GoalLeague {
+  id?: number | string;
+  leagueId?: number | string;
+  name?: string;
+  country?: string;
+  countryName?: string;
+  [k: string]: unknown;
+}
+
+/** All leagues from GOAL (used to resolve league ids by name dynamically). */
+export async function getGoalLeagues(): Promise<Loaded<Competition[]>> {
+  const r = await goalGet<unknown>("/leagues", { ttl: 6 * 60 * 60_000 });
+  if (!r.ok) return { data: [], stale: r.ok === false };
+  const list = arr(r.data) as GoalLeague[];
+  const comps: Competition[] = list.map((l, i) => ({
+    key: String(l.id ?? l.leagueId ?? i),
+    slug: null,
+    name: l.name ?? `League ${i}`,
+    country: l.countryName ?? l.country ?? "",
+  }));
+  return { data: comps, stale: r.stale, cachedAt: r.cachedAt };
+}
+
+/** Resolve a GOAL league id for a known league by name. */
+export async function resolveGoalLeagueId(leagueKey: string, knownName: string): Promise<string | null> {
+  const known = KNOWN_LEAGUE_NAMES[leagueKey] ?? knownName;
+  const leagues = await getGoalLeagues();
+  const found = leagues.data.find((c) => c.name.toLowerCase().includes(known.toLowerCase()));
+  return found?.key ?? null;
+}
+
+const KNOWN_LEAGUE_NAMES: Record<string, string> = {
+  epl: "Premier League",
+  laliga: "La Liga",
+  bundesliga: "Bundesliga",
+  seriea: "Serie A",
+  ligue1: "Ligue 1",
+  ucl: "Champions League",
+  uel: "Europa League",
+  eredivisie: "Eredivisie",
+  liga: "Primeira",
+  mls: "MLS",
+};
+
+/** Teams in a league via GOAL (/leagues/:id/teams). */
+export async function getGoalLeagueTeams(leagueId: number | string): Promise<Loaded<Team[]>> {
+  const r = await goalGet<unknown>(`/leagues/${leagueId}/teams`, { ttl: 60 * 60_000 });
+  if (!r.ok) return { data: [], stale: r.ok === false };
+  const list = arr(r.data) as GoalTeamRef[];
+  const teams: Team[] = list.map((t, i) => ({
+    id: String(t.id ?? i),
+    externalId: String(t.id ?? i),
+    name: t.name ?? "Unknown",
+    shortName: t.shortName ?? t.name ?? "Unknown",
+    abbreviation: "",
+    logo: t.logo ?? t.badge ?? null,
+    color: null,
+    location: null,
+    record: null,
+    form: null,
+  }));
+  return { data: teams, stale: r.stale, cachedAt: r.cachedAt };
+}
+
+/** Fixtures for a league via GOAL (/leagues/:id/fixtures). */
+export async function getGoalLeagueFixtures(leagueId: number | string): Promise<Loaded<Match[]>> {
+  const r = await goalGet<unknown>(`/leagues/${leagueId}/fixtures`, { ttl: 60_000 });
+  if (!r.ok) return { data: [], stale: r.ok === false };
+  const list = arr(r.data);
+  return { data: list.map((f, i) => fi(f as GoalFixture, i)), stale: r.stale, cachedAt: r.cachedAt };
+}
+
 /** Live matches */
 export async function getGoalLive(): Promise<Loaded<Match[]>> {
   const r = await goalGet<unknown>("/fixtures/live", { ttl: 10_000 });

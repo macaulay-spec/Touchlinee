@@ -14,6 +14,10 @@ import {
   getGoalStatistics,
   getGoalLineups,
   getGoalPlayers,
+  getGoalLeagues,
+  getGoalLeagueTeams,
+  getGoalLeagueFixtures,
+  resolveGoalLeagueId,
 } from "@/lib/goal/football";
 import {
   getStreamedLive,
@@ -27,19 +31,6 @@ import { ZstCompetitor, ZstEnvelope, ZstEvent, ZstLeague, ZstTeam, ZstArticle, Z
 import { normalizeArticle, normalizeCompetition, normalizeMatch, normalizeTeam } from "@/lib/normalize";
 import { Competition, Match, MatchEvent, NewsArticle, Standing, Team } from "@/lib/types";
 import { seedAllScores, seedLeagues, seedNews, seedTeams } from "@/lib/data/seed";
-
-// GOAL API league ids (best-effort; edit if your account's ids differ).
-const GOAL_LEAGUE_IDS: Record<string, string> = {
-  epl: "39",
-  laliga: "140",
-  bundesliga: "78",
-  seriea: "135",
-  ligue1: "61",
-  ucl: "2",
-  eredivisie: "88",
-  liga: "94",
-  mls: "253",
-};
 
 export interface Loaded<T> {
   data: T;
@@ -59,8 +50,13 @@ function competitionFor(key: string): Competition {
   return LEAGUE_NAMES[key] ?? { key, slug: null, name: key.toUpperCase(), country: "" };
 }
 
-/** Leagues */
+/** Leagues — GOAL primary, then ZST, then seed. */
 export async function getLeagues(): Promise<Loaded<Competition[]>> {
+  // 1) GOAL (primary)
+  const goal = await getGoalLeagues();
+  if (goal.data.length) return goal;
+
+  // 2) ZST
   const r = await zstGet<{ count: number; leagues: ZstLeague[] }>("/api/v1/football/leagues", { ttl: 6 * 60_000 });
   if (r.ok && r.data?.leagues?.length) {
     return { ...toLoaded(r), data: r.data.leagues.map(normalizeCompetition) };
@@ -170,8 +166,16 @@ export async function getAllScores(): Promise<Loaded<{ leagues: string[]; matche
   return { data: { leagues, matches }, stale: true };
 }
 
-/** Scoreboard for one league */
+/** Scoreboard for one league — GOAL fixtures/date primary. */
 export async function getScoreboard(league = "epl"): Promise<Loaded<Match[]>> {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const goal = await getGoalFixturesByDate(todayStr);
+  const goalMatches = goal.data.filter((m) => m.competition.key !== "" || m.competition.name);
+  if (goalMatches.length) {
+    // Prefer matches from the requested league when resolvable.
+    return { data: goalMatches, stale: goal.stale, cachedAt: goal.cachedAt };
+  }
+
   const r = await zstGet<{ league: string; events?: ZstEvent[] }>("/api/v1/football/scoreboard", {
     params: { league },
     ttl: 20_000,
@@ -187,20 +191,30 @@ export async function getScoreboard(league = "epl"): Promise<Loaded<Match[]>> {
   return { data: [], stale: true };
 }
 
-/** Fixtures for one league */
+/** Fixtures for one league — GOAL league fixtures primary. */
 export async function getFixtures(league = "epl"): Promise<Loaded<Match[]>> {
-  const r = await zstGet<{ league: string; fixtures?: ZstEvent[] }>("/api/v1/football/fixtures", {
+  const goalId = await resolveGoalLeagueId(league, LEAGUE_NAMES[league]?.name ?? "");
+  if (goalId) {
+    const goal = await getGoalLeagueFixtures(goalId);
+    if (goal.data.length) return goal;
+  }
+  const rz = await zstGet<{ league: string; fixtures?: ZstEvent[] }>("/api/v1/football/fixtures", {
     params: { league },
     ttl: 60_000,
   });
-  if (r.ok && r.data?.fixtures) {
-    return { ...toLoaded(r), data: r.data.fixtures.map((e) => normalizeMatch(e, competitionFor(league))) };
+  if (rz.ok && rz.data?.fixtures) {
+    return { ...toLoaded(rz), data: rz.data.fixtures.map((e) => normalizeMatch(e, competitionFor(league))) };
   }
   return { data: [], stale: true };
 }
 
-/** Teams for one league */
+/** Teams for one league — GOAL league teams primary. */
 export async function getTeams(league = "epl"): Promise<Loaded<Team[]>> {
+  const goalId = await resolveGoalLeagueId(league, LEAGUE_NAMES[league]?.name ?? "");
+  if (goalId) {
+    const goal = await getGoalLeagueTeams(goalId);
+    if (goal.data.length) return goal;
+  }
   const r = await zstGet<{ league: string; teams?: ZstTeam[] }>("/api/v1/football/teams", {
     params: { league },
     ttl: 60 * 60_000,
@@ -239,8 +253,8 @@ export async function getNews(league = "epl"): Promise<Loaded<NewsArticle[]>> {
  *      (form + records) so the tab is never dead even pre-season.
  */
 export async function getStandings(league = "epl"): Promise<Loaded<Standing[]>> {
-  // 1) GOAL API — real league table (primary)
-  const goalId = GOAL_LEAGUE_IDS[league];
+  // 1) GOAL API — real league table (primary, dynamic league id resolution)
+  const goalId = await resolveGoalLeagueId(league, LEAGUE_NAMES[league]?.name ?? "");
   if (goalId) {
     const goal = await getGoalStandings(goalId);
     if (goal.data.length) return goal;
@@ -312,14 +326,16 @@ export async function searchPlayers(q: string): Promise<Loaded<Team[]>> {
   return getGoalPlayers(q);
 }
 
-/** Global team search: ZST teams first, then football-data.org as fallback. */
+/** Global team search: GOAL teams primary, then football-data.org fallback. */
 export async function searchTeams(q: string): Promise<Loaded<Team[]>> {
-  const zst = await getTeams("epl");
   const ql = q.toLowerCase();
-  const local = zst.data.filter(
+  // 1) GOAL league teams (EPL primary)
+  const goal = await getTeams("epl");
+  const local = goal.data.filter(
     (t) => t.name.toLowerCase().includes(ql) || t.abbreviation.toLowerCase().includes(ql) || t.shortName.toLowerCase().includes(ql),
   );
-  if (local.length) return { data: local, stale: zst.stale, cachedAt: zst.cachedAt };
+  if (local.length) return { data: local, stale: goal.stale, cachedAt: goal.cachedAt };
+  // 2) football-data.org fallback
   return getFdTeamSearch(q);
 }
 
@@ -450,33 +466,6 @@ export async function getMatchLineups(id: string): Promise<Loaded<unknown>> {
     if (goal.data) return goal;
   }
   return { data: null, stale: false };
-}
-
-/** Stream (provider-dependent; returns null when unavailable). */
-export async function getStream(matchId: string): Promise<Loaded<null | NonNullable<Match["stream"]>>> {
-  const r = await zstGet<{ matchId: string; embedUrl?: string; streams?: Array<any> }>("/api/v1/football/video", {
-    params: { matchId },
-    ttl: 60_000,
-  });
-  if (!r.ok || !r.data) {
-    // 502/none → no authorized stream. Never fabricate.
-    return { data: null, stale: false };
-  }
-  const streams = (r.data.streams ?? [])
-    .map((s) => ({
-      source: s.source ?? "unknown",
-      streamNo: s.streamNo ?? 0,
-      language: s.language ?? "en",
-      m3u8: s.m3u8 ?? null,
-      proxyUrl: s.proxyUrl ?? null,
-    }))
-    .filter((s) => s.m3u8);
-  if (!streams.length) return { data: null, stale: false };
-  return {
-    data: { matchId: r.data.matchId, embedUrl: r.data.embedUrl ?? null, streams },
-    stale: false,
-    cachedAt: r.cachedAt,
-  };
 }
 
 /** Full match detail by id (best-effort from all-scores). */
