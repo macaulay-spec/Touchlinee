@@ -4,17 +4,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Heart, Settings, LogOut, Bell, ChevronRight } from "lucide-react";
 import { useAuth } from "@/lib/auth/useAuth";
+import { useFirebaseAuth } from "@/lib/firebase/auth";
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, loading, refresh } = useAuth();
+  const { user: localUser, loading, refresh } = useAuth();
+  const fb = useFirebaseAuth();
+  const user = fb.user ?? localUser;
+  const signedIn = !!user;
 
   useEffect(() => {
-    if (!loading && !user) router.replace("/auth?mode=signin");
-  }, [user, loading, router]);
+    if (!loading && !signedIn) router.replace("/auth?mode=signin");
+  }, [loading, signedIn, router]);
 
   async function signOut() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    if (fb.firebaseEnabled) await fb.signOut();
+    else await fetch("/api/auth/logout", { method: "POST" });
     await refresh();
     router.push("/onboarding");
   }

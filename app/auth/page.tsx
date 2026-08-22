@@ -5,12 +5,25 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { ChevronLeft, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/lib/auth/useAuth";
+import { useFirebaseAuth } from "@/lib/firebase/auth";
+
+function friendlyFirebaseError(msg: string): string {
+  const m = msg.toLowerCase();
+  if (m.includes("email-already")) return "That email is already registered.";
+  if (m.includes("invalid-email")) return "Enter a valid email address.";
+  if (m.includes("weak-password")) return "Password must be at least 6 characters.";
+  if (m.includes("network")) return "Network error. Check your connection.";
+  if (m.includes("user-not-found") || m.includes("wrong-password") || m.includes("invalid-credential")) return "Incorrect email or password.";
+  return msg;
+}
 
 function AuthInner() {
   const router = useRouter();
   const params = useSearchParams();
   const mode = params.get("mode") === "signin" ? "signin" : "signup";
   const { user, loading } = useAuth();
+  const fb = useFirebaseAuth();
+  const signedIn = user ?? fb.user;
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -20,33 +33,38 @@ function AuthInner() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!loading && user) router.replace("/");
-  }, [user, loading, router]);
+    if (!loading && signedIn) router.replace("/");
+  }, [signedIn, loading, router]);
 
-  if (loading || user) return <div className="min-h-[60vh]" />;
+  if (loading || signedIn) return <div className="min-h-[60vh]" />;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setBusy(true);
-    const path = mode === "signin" ? "/api/auth/login" : "/api/auth/register";
-    const body =
-      mode === "signin" ? { email, password } : { email, password, displayName: name };
     try {
-      const r = await fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const j = await r.json();
-      if (!j.status) {
-        setError(j.error || "Something went wrong");
-        setBusy(false);
-        return;
+      if (fb.firebaseEnabled) {
+        if (mode === "signin") await fb.signIn(email, password);
+        else await fb.signUp(email, password, name);
+      } else {
+        const path = mode === "signin" ? "/api/auth/login" : "/api/auth/register";
+        const body =
+          mode === "signin" ? { email, password } : { email, password, displayName: name };
+        const r = await fetch(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const j = await r.json();
+        if (!j.status) {
+          setError(j.error || "Something went wrong");
+          setBusy(false);
+          return;
+        }
       }
       router.push("/");
-    } catch {
-      setError("Could not reach the server. Try again.");
+    } catch (err: any) {
+      setError(friendlyFirebaseError(err?.message || "Something went wrong"));
       setBusy(false);
     }
   }
@@ -110,7 +128,22 @@ function AuthInner() {
       <div className="my-6 flex items-center gap-3 text-xs text-soft">
         <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
       </div>
-      <button className="w-full rounded-full bg-ink-3 hairline px-6 py-3 text-sm font-medium text-cream hover:bg-graphite transition-colors">
+      <button
+        onClick={async () => {
+          setError("");
+          setBusy(true);
+          try {
+            if (fb.firebaseEnabled) await fb.signInWithGoogle();
+            router.push("/");
+          } catch (err: any) {
+            setError(friendlyFirebaseError(err?.message || "Google sign-in failed"));
+          } finally {
+            setBusy(false);
+          }
+        }}
+        disabled={busy}
+        className="w-full rounded-full bg-ink-3 hairline px-6 py-3 text-sm font-medium text-cream hover:bg-graphite transition-colors disabled:opacity-60"
+      >
         Continue with Google
       </button>
 

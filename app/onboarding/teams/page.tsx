@@ -8,6 +8,7 @@ import { usePoll } from "@/lib/hooks/usePoll";
 import type { Team } from "@/lib/types";
 import TeamLogo from "@/components/TeamLogo";
 import { SkeletonBlock } from "@/components/states";
+import { useFirebaseAuth } from "@/lib/firebase/auth";
 
 interface TeamsData {
   teams: Team[];
@@ -17,6 +18,7 @@ const POPULAR = ["359", "364", "382", "363", "360", "367"]; // Arsenal, Liverpoo
 
 export default function PickTeamsPage() {
   const router = useRouter();
+  const auth = useFirebaseAuth();
   const teams = usePoll<TeamsData>("/api/teams?league=epl", 60000);
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -33,12 +35,16 @@ export default function PickTeamsPage() {
   }
 
   async function finish() {
-    const r = await fetch("/api/user", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ followingTeams: selected }),
-    });
-    await r.json();
+    if (auth.firebaseEnabled) {
+      await auth.updateProfile({ followingTeams: selected });
+    } else {
+      const r = await fetch("/api/user", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ followingTeams: selected }),
+      });
+      await r.json();
+    }
     router.push("/onboarding/competitions");
   }
 

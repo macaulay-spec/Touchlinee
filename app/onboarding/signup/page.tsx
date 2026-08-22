@@ -4,9 +4,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ChevronLeft, Eye, EyeOff } from "lucide-react";
+import { useFirebaseAuth } from "@/lib/firebase/auth";
+
+function friendlyFirebaseError(msg: string): string {
+  const m = msg.toLowerCase();
+  if (m.includes("email-already")) return "That email is already registered.";
+  if (m.includes("invalid-email")) return "Enter a valid email address.";
+  if (m.includes("weak-password")) return "Password must be at least 6 characters.";
+  if (m.includes("network")) return "Network error. Check your connection.";
+  if (m.includes("user-not-found") || m.includes("wrong-password") || m.includes("invalid-credential")) return "Incorrect email or password.";
+  return msg;
+}
 
 export default function SignupPage() {
   const router = useRouter();
+  const auth = useFirebaseAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,20 +31,25 @@ export default function SignupPage() {
     setError("");
     setBusy(true);
     try {
-      const r = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, displayName: name }),
-      });
-      const j = await r.json();
-      if (!j.status) {
-        setError(j.error || "Something went wrong");
-        setBusy(false);
-        return;
+      if (auth.firebaseEnabled) {
+        await auth.signUp(email, password, name);
+      } else {
+        const r = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password, displayName: name }),
+        });
+        const j = await r.json();
+        if (!j.status) {
+          setError(j.error || "Something went wrong");
+          setBusy(false);
+          return;
+        }
       }
       router.push("/onboarding/teams");
-    } catch {
-      setError("Could not reach the server. Try again.");
+    } catch (err: any) {
+      const msg = err?.message || "Could not create your account. Try again.";
+      setError(friendlyFirebaseError(msg));
       setBusy(false);
     }
   }

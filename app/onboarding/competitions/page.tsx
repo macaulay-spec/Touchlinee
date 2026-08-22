@@ -8,6 +8,7 @@ import { usePoll } from "@/lib/hooks/usePoll";
 import type { Competition } from "@/lib/types";
 import { CompetitionGlyph } from "@/components/CompetitionGlyph";
 import { SkeletonBlock } from "@/components/states";
+import { useFirebaseAuth } from "@/lib/firebase/auth";
 
 interface CompetitionsData {
   competitions: Competition[];
@@ -15,6 +16,7 @@ interface CompetitionsData {
 
 export default function FollowCompetitionsPage() {
   const router = useRouter();
+  const auth = useFirebaseAuth();
   const comps = usePoll<CompetitionsData>("/api/competitions", 60000);
   const [selected, setSelected] = useState<string[]>(["epl"]);
 
@@ -25,12 +27,16 @@ export default function FollowCompetitionsPage() {
   }
 
   async function finish() {
-    const r = await fetch("/api/user", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ onboarded: true, followingCompetitions: selected }),
-    });
-    await r.json();
+    if (auth.firebaseEnabled) {
+      await auth.updateProfile({ onboarded: true, followingCompetitions: selected });
+    } else {
+      const r = await fetch("/api/user", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ onboarded: true, followingCompetitions: selected }),
+      });
+      await r.json();
+    }
     router.push("/");
   }
 
