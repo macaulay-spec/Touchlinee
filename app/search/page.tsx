@@ -10,6 +10,7 @@ import type { Team, Match, Competition, NewsArticle } from "@/lib/types";
 interface Results {
   query: string;
   teams: Team[];
+  players: Team[];
   matches: Match[];
   competitions: Competition[];
   news: NewsArticle[];
@@ -94,6 +95,17 @@ export default function SearchPage() {
                 ))}
               </ResultGroup>
             )}
+            {results.players?.length > 0 && (
+              <ResultGroup label="Players">
+                {results.players.slice(0, 5).map((p, i) => (
+                  <div key={`${p.id}-${i}`} className="flex items-center gap-3 px-4 py-3">
+                    {p.logo ? <TeamLogo src={p.logo} name={p.name} size={32} /> : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-3 hairline text-xs text-soft">{p.name[0]}</span>}
+                    <span className="text-sm font-medium text-cream">{p.name}</span>
+                    {p.location && <span className="ml-auto text-xs text-soft">{p.location}</span>}
+                  </div>
+                ))}
+              </ResultGroup>
+            )}
             {results.competitions.length > 0 && (
               <ResultGroup label="Competitions">
                 {results.competitions.map((c) => (
@@ -122,7 +134,7 @@ export default function SearchPage() {
                 ))}
               </ResultGroup>
             )}
-            {results.teams.length + results.competitions.length + results.matches.length + results.news.length === 0 && (
+            {results.teams.length + results.players?.length + results.competitions.length + results.matches.length + results.news.length === 0 && (
               <p className="text-sm text-soft text-center py-8">No results for “{q}”.</p>
             )}
           </div>

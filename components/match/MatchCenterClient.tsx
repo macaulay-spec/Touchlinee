@@ -169,8 +169,8 @@ export default function MatchCenterClient({ id }: { id: string }) {
           >
             {tab === "overview" && <MatchOverview m={m} />}
             {tab === "timeline" && <MatchTimeline m={m} id={m.id} />}
-            {tab === "stats" && <MatchStats m={m} />}
-            {tab === "lineups" && <MatchLineups m={m} />}
+            {tab === "stats" && <MatchStats m={m} id={m.id} />}
+            {tab === "lineups" && <MatchLineups m={m} id={m.id} />}
             {tab === "news" && <MatchNews />}
           </motion.div>
         </AnimatePresence>

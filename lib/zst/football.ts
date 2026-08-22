@@ -5,10 +5,41 @@
 
 import { zstGet, ZstResult } from "./client";
 import { getFdStandings, getFdTeamSearch, getFdMatchDetail, getFdLiveMatches } from "@/lib/fd/football";
+import {
+  getGoalLive,
+  getGoalFixturesByDate,
+  getGoalResultsToday,
+  getGoalStandings,
+  getGoalEvents,
+  getGoalStatistics,
+  getGoalLineups,
+  getGoalPlayers,
+} from "@/lib/goal/football";
+import {
+  getStreamedLive,
+  getStreamedToday,
+  getStreamedFootball,
+  getStreamedStreams,
+  findMatchStream,
+  StreamedMatch,
+} from "@/lib/streamed/client";
 import { ZstCompetitor, ZstEnvelope, ZstEvent, ZstLeague, ZstTeam, ZstArticle, ZstLeagueGroup } from "./types";
 import { normalizeArticle, normalizeCompetition, normalizeMatch, normalizeTeam } from "@/lib/normalize";
 import { Competition, Match, MatchEvent, NewsArticle, Standing, Team } from "@/lib/types";
 import { seedAllScores, seedLeagues, seedNews, seedTeams } from "@/lib/data/seed";
+
+// GOAL API league ids (best-effort; edit if your account's ids differ).
+const GOAL_LEAGUE_IDS: Record<string, string> = {
+  epl: "39",
+  laliga: "140",
+  bundesliga: "78",
+  seriea: "135",
+  ligue1: "61",
+  ucl: "2",
+  eredivisie: "88",
+  liga: "94",
+  mls: "253",
+};
 
 export interface Loaded<T> {
   data: T;
@@ -39,29 +70,91 @@ export async function getLeagues(): Promise<Loaded<Competition[]>> {
 
 /** Live matches across all leagues.
  *  Source order:
- *   1. ZST /football/live (authoritative once not rate-limited / has live data)
- *   2. football-data.org status=LIVE (fallback when ZST is 429 or empty)
+ *   1. GOAL API /fixtures/live (primary)
+ *   2. Streamed /api/matches/live (real streaming matches)
+ *   3. ZST /football/live
+ *   4. football-data.org status=LIVE
+ *   5. empty (honest, not fabricated)
  */
 export async function getLiveMatches(): Promise<Loaded<Match[]>> {
-  const r = await zstGet<{ count: number; liveMatches: ZstEvent[] }>("/api/v1/football/live", { ttl: 10_000 });
+  // 1) GOAL API — primary
+  const goal = await getGoalLive();
+  if (goal.data.length) return goal;
 
-  // ZST healthy with live data → use it
+  // 2) Streamed — live matches that are actually streaming
+  const sd = await getStreamedLive();
+  if (sd.data.length) {
+    const matches: Match[] = sd.data.map((m, i) => {
+      const home = m.teams?.home?.name ?? "Home";
+      const away = m.teams?.away?.name ?? "Away";
+      return {
+        id: m.id, externalId: m.id,
+        name: m.title || `${home} vs ${away}`,
+        shortName: `${home} vs ${away}`,
+        kickoff: m.date ? new Date(m.date).toISOString() : null,
+        competition: { key: m.category ?? "football", slug: null, name: "Live", country: "" },
+        status: { state: "in", description: "Live", detail: "Live", completed: false, clock: "LIVE", minute: null },
+        homeTeam: { id: `sd-h-${i}`, externalId: "", name: home, shortName: home, abbreviation: "", logo: m.teams?.home?.badge ? `https://streamed.pk${m.teams.home.badge}` : null, color: null, location: null, record: null, form: null },
+        awayTeam: { id: `sd-a-${i}`, externalId: "", name: away, shortName: away, abbreviation: "", logo: m.teams?.away?.badge ? `https://streamed.pk${m.teams.away.badge}` : null, color: null, location: null, record: null, form: null },
+        score: { home: 0, away: 0 },
+        venue: null, broadcast: [], notes: [], odds: { provider: null, details: null, overUnder: null },
+        stream: { matchId: m.id, embedUrl: null, streams: m.sources.map((s) => ({ source: s.source, streamNo: 0, language: "en", m3u8: null, proxyUrl: `/api/streams/${m.id}?source=${s.source}&sid=${s.id}` })) },
+      };
+    });
+    return { data: matches, stale: sd.stale, cachedAt: sd.cachedAt };
+  }
+
+  // 3) ZST
+  const r = await zstGet<{ count: number; liveMatches: ZstEvent[] }>("/api/v1/football/live", { ttl: 10_000 });
   if (r.ok && r.data && r.data.liveMatches) {
     return { ...toLoaded(r), data: r.data.liveMatches.map((e) => normalizeMatch(e, competitionFor("epl"))) };
   }
 
-  // ZST rate-limited / failed / empty → try football-data.org live
+  // 4) football-data.org
   const fd = await getFdLiveMatches();
-  if (fd.data.length) {
-    return { ...fd, data: fd.data };
-  }
+  if (fd.data.length) return { ...fd, data: fd.data };
 
-  // Nothing live anywhere → empty (honest), not fabricated.
-  return { data: [], stale: r.ok === false, cachedAt: r.cachedAt };
+  return { data: [], stale: true, cachedAt: r.cachedAt };
 }
 
-/** All scores across all leagues */
+/** All scores / today's matches.
+ *  Source order:
+ *   1. GOAL API fixtures/date + results/today (primary)
+ *   2. Streamed today
+ *   3. ZST all-scores
+ *   4. seed
+ */
 export async function getAllScores(): Promise<Loaded<{ leagues: string[]; matches: Match[] }>> {
+  // 1) GOAL — today's fixtures + results
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const [gToday, gResults] = await Promise.all([getGoalFixturesByDate(todayStr), getGoalResultsToday().catch(() => ({ data: [] as Match[] }))]);
+  if (gToday.data.length || gResults.data.length) {
+    const seen = new Set<string>();
+    const matches: Match[] = [];
+    for (const m of [...gResults.data, ...gToday.data]) {
+      if (!seen.has(m.id)) { seen.add(m.id); matches.push(m); }
+    }
+    return { data: { leagues: Array.from(new Set(matches.map((m) => m.competition.name))), matches }, stale: gToday.stale, cachedAt: gToday.cachedAt };
+  }
+
+  // 2) Streamed today
+  const sd = await getStreamedToday();
+  if (sd.data.length) {
+    const matches: Match[] = sd.data.map((m, i) => ({
+      id: m.id, externalId: m.id,
+      name: m.title || "Match", shortName: "Match",
+      kickoff: m.date ? new Date(m.date).toISOString() : null,
+      competition: { key: m.category ?? "football", slug: null, name: "Football", country: "" },
+      status: { state: "pre", description: "Scheduled", detail: "Scheduled", completed: false, clock: null, minute: null },
+      homeTeam: { id: `s-h-${i}`, externalId: "", name: m.teams?.home?.name ?? "Home", shortName: m.teams?.home?.name ?? "Home", abbreviation: "", logo: m.teams?.home?.badge ? `https://streamed.pk${m.teams.home.badge}` : null, color: null, location: null, record: null, form: null },
+      awayTeam: { id: `s-a-${i}`, externalId: "", name: m.teams?.away?.name ?? "Away", shortName: m.teams?.away?.name ?? "Away", abbreviation: "", logo: m.teams?.away?.badge ? `https://streamed.pk${m.teams.away.badge}` : null, color: null, location: null, record: null, form: null },
+      score: { home: 0, away: 0 },
+      venue: null, broadcast: [], notes: [], odds: { provider: null, details: null, overUnder: null }, stream: null,
+    }));
+    return { data: { leagues: ["Football"], matches }, stale: sd.stale, cachedAt: sd.cachedAt };
+  }
+
+  // 3) ZST
   const r = await zstGet<{ leagues: number; data: ZstLeagueGroup[] }>("/api/v1/football/all-scores", { ttl: 30_000 });
   if (r.ok && r.data?.data?.length) {
     const leagues = Array.from(new Set(r.data.data.map((g) => g.leagueKey)));
@@ -139,17 +232,25 @@ export async function getNews(league = "epl"): Promise<Loaded<NewsArticle[]>> {
 
 /** Standings for one league.
  *  Source order:
- *   1. football-data.org (real league table — most reliable)
- *   2. ZST /football/standings (populates once a season produces results)
- *   3. derived pseudo-table from the rich raw ESPN match object
+ *   1. GOAL API /standings/:leagueId (real league table — primary)
+ *   2. football-data.org
+ *   3. ZST /football/standings
+ *   4. derived pseudo-table from the rich raw ESPN match object
  *      (form + records) so the tab is never dead even pre-season.
  */
 export async function getStandings(league = "epl"): Promise<Loaded<Standing[]>> {
-  // 1) football-data.org — real table (primary, most reliable)
+  // 1) GOAL API — real league table (primary)
+  const goalId = GOAL_LEAGUE_IDS[league];
+  if (goalId) {
+    const goal = await getGoalStandings(goalId);
+    if (goal.data.length) return goal;
+  }
+
+  // 2) football-data.org
   const fd = await getFdStandings(league);
   if (fd.data.length) return fd;
 
-  // 2) ZST /football/standings
+  // 3) ZST /football/standings
   const r = await zstGet<{ league: string; standings?: Array<any> }>("/api/v1/football/standings", {
     params: { league },
     ttl: 5 * 60_000,
@@ -187,14 +288,28 @@ export async function getStandings(league = "epl"): Promise<Loaded<Standing[]>> 
   return { data: [], stale: true };
 }
 
-/** Match events/timeline — tries football-data.org match goals when available. */
+/** Match events/timeline.
+ *  Source order: GOAL /fixtures/:id/events → football-data.org goals → empty.
+ */
 export async function getMatchEvents(id: string): Promise<Loaded<MatchEvent[]>> {
+  // 1) GOAL events (primary)
+  if (id && id !== "undefined") {
+    const goal = await getGoalEvents(id);
+    if (goal.data.length) return goal;
+  }
+  // 2) football-data.org goals
   const fdId = Number(id);
   if (Number.isFinite(fdId) && fdId > 0) {
     const fd = await getFdMatchDetail(fdId);
     if (fd.data?.events?.length) return { data: fd.data.events, stale: fd.stale, cachedAt: fd.cachedAt };
   }
   return { data: [], stale: false };
+}
+
+/** Player search via GOAL API. */
+export async function searchPlayers(q: string): Promise<Loaded<Team[]>> {
+  if (!q.trim()) return { data: [], stale: false };
+  return getGoalPlayers(q);
 }
 
 /** Global team search: ZST teams first, then football-data.org as fallback. */
@@ -254,6 +369,87 @@ export async function getSportsAll(category = "Soccer"): Promise<Loaded<Match[]>
     return normalizeMatch({ ...e, competitors: comps as unknown as ZstCompetitor[] }, { key: category.toLowerCase(), slug: null, name: category, country: "" });
   });
   return { ...toLoaded(r), data: matches };
+}
+
+/** Resolve a real stream for a match via the Streamed API.
+ *  Priority:
+ *   1. If a streamed source+sid is provided (from a live streamed match), resolve it.
+ *   2. Otherwise find the match in Streamed live/today/football by team names,
+ *      then resolve its first source.
+ *  Returns null when no authorized stream exists (never fabricated).
+ */
+export async function resolveMatchStream(
+  matchId: string,
+  source?: string | null,
+  sid?: string | null,
+): Promise<Loaded<null | NonNullable<Match["stream"]>>> {
+  // 1) Direct resolution
+  if (source && sid) {
+    const streams = await getStreamedStreams(source, sid);
+    if (streams.data.length) {
+      return {
+        data: {
+          matchId,
+          embedUrl: streams.data[0].embedUrl ?? null,
+          streams: streams.data.map((s) => ({ source: s.source, streamNo: s.streamNo, language: s.language, m3u8: null, proxyUrl: s.embedUrl })),
+        },
+        stale: streams.stale,
+        cachedAt: streams.cachedAt,
+      };
+    }
+  }
+
+  // 2) Match by name → find streamed source
+  try {
+    const match = await getMatchById(matchId);
+    if (match.data) {
+      const query = `${match.data.homeTeam.name} ${match.data.awayTeam.name}`;
+      const [live, today, football] = await Promise.all([
+        getStreamedLive().catch(() => ({ data: [] as StreamedMatch[] })),
+        getStreamedToday().catch(() => ({ data: [] as StreamedMatch[] })),
+        getStreamedFootball().catch(() => ({ data: [] as StreamedMatch[] })),
+      ]);
+      const pool: StreamedMatch[] = [...live.data, ...today.data, ...football.data];
+      const found = findMatchStream(pool, query) ?? findMatchStream(pool, match.data.awayTeam.name);
+      if (found?.sources?.length) {
+        const first = found.sources[0];
+        const streams = await getStreamedStreams(first.source, first.id);
+        if (streams.data.length) {
+          return {
+            data: {
+              matchId,
+              embedUrl: streams.data[0].embedUrl ?? null,
+              streams: streams.data.map((s) => ({ source: s.source, streamNo: s.streamNo, language: s.language, m3u8: null, proxyUrl: s.embedUrl })),
+            },
+            stale: streams.stale,
+            cachedAt: streams.cachedAt,
+          };
+        }
+      }
+    }
+  } catch {
+    /* fall through */
+  }
+
+  return { data: null, stale: false };
+}
+
+/** Match statistics via GOAL (possession, shots, corners, etc.). */
+export async function getMatchStats(id: string): Promise<Loaded<Array<Record<string, unknown>>>> {
+  if (id && id !== "undefined") {
+    const goal = await getGoalStatistics(id);
+    if (goal.data.length) return goal;
+  }
+  return { data: [], stale: false };
+}
+
+/** Match lineups via GOAL (formations + starting XI). */
+export async function getMatchLineups(id: string): Promise<Loaded<unknown>> {
+  if (id && id !== "undefined") {
+    const goal = await getGoalLineups(id);
+    if (goal.data) return goal;
+  }
+  return { data: null, stale: false };
 }
 
 /** Stream (provider-dependent; returns null when unavailable). */
