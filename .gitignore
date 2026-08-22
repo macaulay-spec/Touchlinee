@@ -16,3 +16,6 @@ npm-debug.log*
 
 # local auth data (contains hashed credentials)
 .data/
+
+# Firebase service account (secret) — never commit
+.firebase/

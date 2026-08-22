@@ -18,6 +18,7 @@ import {
   User,
 } from "firebase/auth";
 import { getFirestore, doc, setDoc, getDoc, updateDoc } from "firebase/firestore";
+import { getIdToken as fbGetIdToken } from "firebase/auth";
 import { getFirebaseApp } from "./client";
 
 export interface UserProfile {
@@ -73,6 +74,20 @@ export function useFirebaseAuth() {
     } catch {
       // Firestore unavailable — fall back to the auth-only profile.
       setUser(defaultProfile(u));
+    }
+    // Establish a server session cookie so server routes (e.g. /api/notifications)
+    // can authenticate via the Admin SDK. Best-effort; not required for client auth.
+    try {
+      const idToken = await fbGetIdToken(u);
+      if (idToken) {
+        await fetch("/api/auth/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken }),
+        });
+      }
+    } catch {
+      /* session best-effort */
     }
   }, []);
 
@@ -148,6 +163,15 @@ export function useFirebaseAuth() {
     setFirebaseUser(null);
   }, []);
 
+  const getIdToken = useCallback(async (): Promise<string | null> => {
+    if (!FIREBASE_ENABLED || !firebaseUser) return null;
+    try {
+      return await fbGetIdToken(firebaseUser);
+    } catch {
+      return null;
+    }
+  }, [firebaseUser]);
+
   return {
     user,
     firebaseUser,
@@ -157,6 +181,7 @@ export function useFirebaseAuth() {
     signInWithGoogle,
     signOut,
     updateProfile,
+    getIdToken,
     firebaseEnabled: FIREBASE_ENABLED,
   };
 }
